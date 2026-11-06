@@ -1,0 +1,60 @@
+# TeachFlow
+
+A browser app that lets a teacher run a lesson with voice, hand gestures, head movements and gaze, using only the laptop's webcam and microphone. Group project for CS3483 Multimodal Interface Design, City University of Hong Kong.
+
+## What is in this repo
+
+| Folder | What it is |
+| --- | --- |
+| `app/` | The real app we are building now (Design B, the single stage). Plain HTML, CSS and ES modules, no build step. |
+| `prototypes/` | The two clickable prototypes from the design report, `design-a.html` and `design-b.html`. Reference only, do not edit. |
+| `docs/` | The design report (PDF) and the screenshots used in it. |
+| `TASKS.md` | Who does what, with a checklist per person. |
+
+## Run the app
+
+Camera and microphone only work on `localhost` or HTTPS, so open the app through a local server, not by double-clicking the file.
+
+```bash
+cd app
+python3 -m http.server 8000
+# open http://localhost:8000 in Chrome
+```
+
+Speech recognition needs Chrome or Edge. Until the recognisers are built, the app simulates them:
+
+| Real input | Stand-in |
+| --- | --- |
+| Swipe left / right | Right / left arrow key |
+| Open palm (cancel) | `P` |
+| Nod / shake | `Y` / `N` |
+| Gaze | Mouse pointer |
+| Speech | Type in the command field, or press Mic in Chrome |
+
+## How the code is split
+
+Inputs never call modes directly. Every recogniser writes events into a shared log (`src/core/events.js`), and the app reacts to those events. That way four people can work in parallel without touching each other's files.
+
+```
+input/hands.js  ─┐
+input/head.js   ─┤                      ┌─ modes/present.js
+input/gaze.js   ─┼─► core/events.js ─► main.js ─► core/commands.js ─┼─ modes/annotate.js
+input/speech.js ─┘        ▲                    │                    ├─ modes/quiz.js
+                          └── core/fusion.js ◄─┘                    └─ modes/whiteboard.js
+                                                      core/strip.js (feedback, cancel window)
+```
+
+| Member | Owns | Files |
+| --- | --- | --- |
+| Achmatylla Nassimi | Present mode, hand gestures, slide viewer, integration | `main.js`, `core/slides.js`, `modes/present.js`, `input/hands.js` |
+| Nurassyl Mauletkali | Annotate mode, gaze and calibration, gaze + speech fusion | `modes/annotate.js`, `input/gaze.js`, `core/fusion.js` |
+| Ademi Orynbek | Quiz mode, head gestures, settings | `modes/quiz.js`, `input/head.js`, `ui/settings.js` |
+| Adiyar Malik-Aidar | Voice Whiteboard, speech, command parsing, on-screen feedback | `modes/whiteboard.js`, `input/speech.js`, `core/commands.js`, `core/strip.js` |
+
+`core/events.js` and `index.html` are shared. Changes there need a review from everyone.
+
+Each file starts with a comment that says who owns it and what is left to do (`TODO(name)`). The full list is in [TASKS.md](TASKS.md).
+
+## Working together
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). In short: one branch per task, a pull request into `main`, one review from another member before merging.

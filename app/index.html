@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TeachFlow</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <span class="brand"><span class="mark">T</span>TeachFlow</span>
+    <span class="pill" id="modeName">Present mode</span>
+    <span class="spacer"></span>
+    <button class="btn" id="cameraBtn">Turn camera on</button>
+    <button class="btn" id="settingsBtn" aria-label="Settings">Settings</button>
+  </header>
+  <div class="layout">
+    <nav class="rail" aria-label="Modes">
+      <button data-mode="present">Present</button>
+      <button data-mode="annotate">Annotate</button>
+      <button data-mode="quiz">Quiz</button>
+      <button data-mode="whiteboard">Board</button>
+    </nav>
+    <main id="stage" class="stage" aria-live="polite"></main>
+    <aside class="side">
+      <video id="camera" autoplay muted playsinline hidden></video>
+      <p class="muted" id="examples"></p>
+      <p class="muted">Until the recognisers are built: arrow keys = swipe, P = open palm, Y / N = nod / shake, the mouse pointer = gaze.</p>
+    </aside>
+  </div>
+  <footer class="strip">
+    <button class="btn" id="micBtn" aria-label="Start listening">Mic</button>
+    <div class="strip-text">
+      <span id="heard"></span>
+      <span class="chip" id="chip"></span>
+      <span id="suggest" hidden><button class="btn small primary" id="suggestYes">Yes</button><button class="btn small" id="suggestNo">No</button></span>
+      <div class="cancel-bar" id="cancelBar" hidden><i></i></div>
+    </div>
+    <form id="commandForm"><input id="commandInput" placeholder="Type a command, e.g. next slide" aria-label="Command"><button class="btn primary">Run</button></form>
+  </footer>
+  <section id="drawer" class="drawer" hidden></section>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,42 @@
+// Lesson deck and slide rendering, shared by every mode. Annotations are stored
+// per slide so they stay when the teacher switches mode.
+// Owner: Achmatylla Nassimi (slide viewer).
+//
+// TODO(Achmatylla): load a real PDF with pdf.js and turn each page into a slide;
+// mark large regions (images, charts, text blocks) as [data-target] for gaze.
+
+export const deck = [
+  { title: 'The market at a glance', sub: 'Buyers and sellers meet in a market', points: ['Demand describes buyers', 'Supply describes sellers', 'Price coordinates exchange'] },
+  { title: 'Supply and demand', sub: 'Where the curves meet, the market clears', points: ['Supply rises with price', 'Demand falls with price', 'Crossing = equilibrium'] },
+  { title: 'Shifts in demand', sub: 'When preferences change, demand moves', points: ['Demand can shift right', 'Equilibrium price changes', 'Quantity adjusts with it'] },
+];
+
+// pages: slides plus board pages inserted after a slide (see modes/whiteboard.js)
+export function pages(state) {
+  const out = [];
+  deck.forEach((s, i) => {
+    out.push({ kind: 'slide', index: i });
+    state.boards.filter(b => b.after === i).forEach(b => out.push({ kind: 'board', board: b }));
+  });
+  return out;
+}
+
+function marks(state, target) {
+  return state.annotations.filter(a => a.slide === state.slide && a.target === target).map(a => `mark-${a.type}`).join(' ');
+}
+
+export function renderSlide(state) {
+  const s = deck[state.slide];
+  return `<article class="slide">
+    <p class="kicker">Slide ${state.slide + 1} of ${deck.length}</p>
+    <h1>${s.title}</h1><p class="sub">${s.sub}</p>
+    <div class="slide-body">
+      <svg class="chart ${marks(state, 'chart')}" data-target="chart" data-label="chart" viewBox="0 0 400 260" role="img" aria-label="Supply and demand chart">
+        <line x1="40" y1="20" x2="40" y2="230" class="axis"/><line x1="40" y1="230" x2="380" y2="230" class="axis"/>
+        <line x1="60" y1="40" x2="360" y2="210" class="demand"/><line x1="60" y1="210" x2="360" y2="40" class="supply"/>
+        <circle cx="210" cy="125" r="6" class="point"/>
+      </svg>
+      <ul class="points">${s.points.map((p, i) => `<li data-target="point-${i}" data-label="${p}" class="${marks(state, `point-${i}`)}">${p}</li>`).join('')}</ul>
+    </div>
+  </article>`;
+}
