@@ -1,8 +1,8 @@
 // Lesson deck and slide rendering, shared by every mode. Annotations are stored
 // per slide so they stay when the teacher switches mode.
-// Owner: Achmatylla Nassimi (slide viewer).
+// Owner: Nurassyl Mauletkali (slide viewer).
 //
-// TODO(Achmatylla): load a real PDF with pdf.js and turn each page into a slide;
+// TODO(Nurassyl): load a real PDF with pdf.js and turn each page into a slide;
 // mark large regions (images, charts, text blocks) as [data-target] for gaze.
 
 export const deck = [

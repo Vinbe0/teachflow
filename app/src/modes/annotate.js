@@ -1,7 +1,7 @@
 // Annotate mode: a drawing layer over the same slide. Gaze picks the object,
 // speech gives the action ("circle this", "make this blue").
-// Owner: Nurassyl Mauletkali.
-// TODO(Nurassyl): "put that there" (move a text block), undo per annotation,
+// Owner: Achmatylla Nassimi.
+// TODO(Achmatylla): "put that there" (move a text block), undo per annotation,
 // collapse the rail and the command strip while this mode is active.
 import { renderSlide } from '../core/slides.js';
 import { resolveTarget } from '../core/fusion.js';

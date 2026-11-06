@@ -1,8 +1,8 @@
 // Gaze estimation with WebGazer.js plus the nine-point calibration.
-// Owner: Nurassyl Mauletkali.
+// Owner: Achmatylla Nassimi.
 // Emits: gaze { x, y } (viewport pixels, about 30 per second) and tracking { source: 'gaze', ok }.
 //
-// TODO(Nurassyl):
+// TODO(Achmatylla):
 //  - load WebGazer.js and start it on the shared webcam
 //  - nine-point calibration screen: look at a dot, say "next", record the sample
 //  - smooth the samples (moving average over ~150 ms) before emitting

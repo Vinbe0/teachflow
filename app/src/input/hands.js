@@ -1,8 +1,8 @@
 // Hand gestures from the webcam: swipe left/right, open palm, pinch.
-// Owner: Achmatylla Nassimi.
+// Owner: Nurassyl Mauletkali.
 // Emits: gesture { name } and tracking { source: 'hands', ok }.
 //
-// TODO(Achmatylla):
+// TODO(Nurassyl):
 //  - load MediaPipe Hand Landmarker (@mediapipe/tasks-vision) and run it on the shared video stream
 //  - swipe: wrist x moves > 25 % of frame width within 400 ms
 //  - open palm: all five fingers extended for 600 ms (used for cancel)
@@ -14,7 +14,7 @@ import { emit } from '../core/events.js';
 let keyboardOn = false;
 
 export function start(video) {
-  // TODO(Achmatylla): real recogniser here, using `video`
+  // TODO(Nurassyl): real recogniser here, using `video`
   if (keyboardOn) return; // TODO: start the real recogniser on `video` here
   keyboardOn = true;
   window.addEventListener('keydown', e => {

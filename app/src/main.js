@@ -1,5 +1,5 @@
 // App shell: stage, mode rail, command handling and input wiring.
-// Owner: Achmatylla Nassimi (integration). Each mode and input lives in its own file.
+// Owner: Nurassyl Mauletkali (integration). Each mode and input lives in its own file.
 import { emit, on } from './core/events.js';
 import { register, find, examples } from './core/commands.js';
 import * as strip from './core/strip.js';

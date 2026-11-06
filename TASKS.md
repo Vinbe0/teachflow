@@ -2,7 +2,7 @@
 
 Each person owns one mode, one recogniser and one shared part. Tick items here when they are merged into `main`.
 
-## Achmatylla Nassimi: Present mode, hand gestures, integration
+## Nurassyl Mauletkali: Present mode, hand gestures, integration
 
 - [ ] Hand Landmarker from MediaPipe running on the webcam stream (`input/hands.js`)
 - [ ] Swipe left / right changes the slide
@@ -12,7 +12,7 @@ Each person owns one mode, one recogniser and one shared part. Tick items here w
 - [ ] "go to slide 5"
 - [ ] Integration: one shared camera stream for hands, face and gaze; keep `main` working after each merge
 
-## Nurassyl Mauletkali: Annotate mode, gaze, fusion
+## Achmatylla Nassimi: Annotate mode, gaze, fusion
 
 - [ ] WebGazer.js running on the shared webcam (`input/gaze.js`)
 - [ ] Nine-point calibration screen: look at the dot, say "next"

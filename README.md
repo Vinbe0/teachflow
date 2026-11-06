@@ -46,8 +46,8 @@ input/speech.js ─┘        ▲                    │                    ├�
 
 | Member | Owns | Files |
 | --- | --- | --- |
-| Achmatylla Nassimi | Present mode, hand gestures, slide viewer, integration | `main.js`, `core/slides.js`, `modes/present.js`, `input/hands.js` |
-| Nurassyl Mauletkali | Annotate mode, gaze and calibration, gaze + speech fusion | `modes/annotate.js`, `input/gaze.js`, `core/fusion.js` |
+| Nurassyl Mauletkali | Present mode, hand gestures, slide viewer, integration | `main.js`, `core/slides.js`, `modes/present.js`, `input/hands.js` |
+| Achmatylla Nassimi | Annotate mode, gaze and calibration, gaze + speech fusion | `modes/annotate.js`, `input/gaze.js`, `core/fusion.js` |
 | Ademi Orynbek | Quiz mode, head gestures, settings | `modes/quiz.js`, `input/head.js`, `ui/settings.js` |
 | Adiyar Malik-Aidar | Voice Whiteboard, speech, command parsing, on-screen feedback | `modes/whiteboard.js`, `input/speech.js`, `core/commands.js`, `core/strip.js` |
 

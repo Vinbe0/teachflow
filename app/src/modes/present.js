@@ -1,6 +1,6 @@
 // Present mode: clean slide, change slides by swipe or voice.
-// Owner: Achmatylla Nassimi.
-// TODO(Achmatylla): "go to slide 5", smooth slide transition, keep the last slide when switching back.
+// Owner: Nurassyl Mauletkali.
+// TODO(Nurassyl): "go to slide 5", smooth slide transition, keep the last slide when switching back.
 import { deck, renderSlide } from '../core/slides.js';
 
 export default {
