@@ -2,7 +2,7 @@
 // speech gives the action ("circle this", "make this blue", "put that there").
 // Owner: Achmatylla Nassimi.
 import { renderSlide, deck } from '../core/slides.js';
-import { resolveTarget, pointingTime, targetAt } from '../core/fusion.js';
+import { resolveTarget, pointingTime, targetAt, radiusFor } from '../core/fusion.js';
 import { on } from '../core/events.js';
 import { cancel } from '../core/strip.js';
 import { settings } from '../ui/settings.js';
@@ -118,7 +118,7 @@ function go(delta) {
 function paint() {
   if (document.body.dataset.mode !== 'annotate') return;
   const stage = document.getElementById('stage');
-  const hit = settings.gaze && lastGaze ? targetAt(stage, lastGaze.x, lastGaze.y) : null;
+  const hit = settings.gaze && lastGaze ? targetAt(stage, lastGaze.x, lastGaze.y, radiusFor(lastGaze)) : null;
   stage.querySelectorAll('[data-target]').forEach(el => {
     el.classList.toggle('gaze-target', el === hit);
     el.classList.toggle('move-source', el.dataset.target === move?.source);

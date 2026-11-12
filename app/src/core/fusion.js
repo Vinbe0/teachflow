@@ -11,6 +11,7 @@ const POINTING = ['this', 'that', 'there', 'here'];
 // the word, which is a little after it was spoken, so we look at the gaze just
 // before that time instead of exactly at it.
 export const SNAP_PX = 120;   // how far outside an object the gaze may land and still count
+const SNAP_MAX_PX = 300;      // upper limit when the eye tracker reports that it is less accurate
 const LATENCY_MS = 150;       // recogniser delay we step back over
 const WINDOW_MS = 300;        // length of the gaze window we take the median of
 
@@ -32,6 +33,12 @@ export function snap(point, boxes, radius = SNAP_PX) {
   return best;
 }
 
+// Snap radius for a gaze sample. The eye tracker measures its own error after calibration
+// (gaze { error }); a less accurate tracker gets a wider radius, up to SNAP_MAX_PX.
+export function radiusFor(sample) {
+  return sample?.error ? Math.min(SNAP_MAX_PX, Math.max(SNAP_PX, sample.error * 1.25)) : SNAP_PX;
+}
+
 // The [data-target] element inside `root` at, or closest to, a viewport point.
 export function targetAt(root, x, y, radius = SNAP_PX) {
   const els = [...root.querySelectorAll('[data-target]')];
@@ -49,7 +56,7 @@ const median = values => {
 export function gazeAt(t) {
   const from = t - LATENCY_MS - WINDOW_MS, to = t - LATENCY_MS;
   const samples = recent('gaze', performance.now() - from).filter(e => e.t <= to);
-  if (samples.length) return { x: median(samples.map(e => e.x)), y: median(samples.map(e => e.y)) };
+  if (samples.length) return { x: median(samples.map(e => e.x)), y: median(samples.map(e => e.y)), error: samples.at(-1).error };
   return nearest('gaze', t) || recent('gaze', 1000).at(-1) || null;
 }
 
@@ -58,5 +65,5 @@ export function gazeAt(t) {
 export function resolveTarget(root, words, pointing = POINTING) {
   if (!settings.gaze) return null;
   const sample = gazeAt(pointingTime(words, pointing) ?? performance.now());
-  return sample ? targetAt(root, sample.x, sample.y) : null;
+  return sample ? targetAt(root, sample.x, sample.y, radiusFor(sample)) : null;
 }

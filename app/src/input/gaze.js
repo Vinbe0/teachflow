@@ -17,15 +17,19 @@ import * as calibration from '../ui/calibration.js';
 const WEBGAZER = 'https://cdn.jsdelivr.net/npm/webgazer@3.5.3/dist';
 const KEY = 'teachflow-gaze';
 const EMIT_MS = 33;           // about 30 gaze events per second
-const SMOOTH_MS = 150;        // samples are averaged over this window
-const JUMP_PX = 150;          // a sample this far from the window's median is a tracker jump
+const SMOOTH_MS = 250;        // samples are averaged over this window
+const JUMP_PX = 200;          // a sample this far from the window's median is a tracker jump
 const LOST_MS = 600;          // no eyes for this long -> tracking lost
-const SAMPLES_PER_DOT = 5;
+const SAMPLES_PER_DOT = 12;   // each one from a new camera frame
+const ROUGH_PX = 250;         // a measured error above this is worth a second calibration
 
 let source = 'mouse';         // 'mouse' | 'eyes'
 let tracker = null;           // window.webgazer once it runs
 let starting = null;
 let lastSeen = 0, lastEmit = 0, trackingOk = null;
+let frames = 0;               // camera frames WebGazer has processed
+let probe = null;             // raw predictions collected during the accuracy check
+let error = null;             // measured error of the current calibration, in pixels
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const camera = () => document.getElementById('camera');
@@ -60,7 +64,7 @@ function saved() {
 }
 function save(on) {
   try {
-    if (on) localStorage.setItem(KEY, JSON.stringify({ at: Date.now(), w: innerWidth, h: innerHeight }));
+    if (on) localStorage.setItem(KEY, JSON.stringify({ at: Date.now(), w: innerWidth, h: innerHeight, error }));
     else localStorage.removeItem(KEY);
   } catch { /* private window */ }
 }
@@ -83,7 +87,8 @@ function setTracking(ok) {
 // Called by WebGazer on every frame; `data` is null when it sees no eyes (or has no calibration yet).
 function onPrediction(data) {
   const now = performance.now();
-  if (data) lastSeen = now;
+  frames++;
+  if (data) { lastSeen = now; probe?.push({ x: data.x, y: data.y }); }
   if (source !== 'eyes') return;
   if (!data) { if (now - lastSeen > LOST_MS) setTracking(false); return; }
   setTracking(true);
@@ -91,7 +96,7 @@ function onPrediction(data) {
   const point = smoother.push(x, y, now);
   if (!settings.gaze || now - lastEmit < EMIT_MS) return;
   lastEmit = now;
-  emit('gaze', point);
+  emit('gaze', error == null ? point : { ...point, error });   // fusion widens its snap radius by the measured error
 }
 
 function startTracker() {
@@ -124,16 +129,35 @@ function useEyes(on) {
   if (!on) trackingOk = null;
 }
 
-// Look at one calibration dot: feed WebGazer a few samples at the dot's position.
+// Resolves when WebGazer has processed another camera frame (or after 250 ms).
+async function nextFrame() {
+  const seen = frames, until = performance.now() + 250;
+  while (frames === seen && performance.now() < until) await sleep(15);
+}
+
+// Look at one calibration dot: feed WebGazer samples at the dot's position, each from a
+// new camera frame so they are not copies of the same picture of the eyes.
 // WebGazer stores what it learned only on click events, so the samples are sent as clicks.
 // Resolves to false when no eyes were seen.
 async function recordDot(x, y) {
   for (let i = 0; i < SAMPLES_PER_DOT; i++) {
+    await nextFrame();
     document.dispatchEvent(new MouseEvent('click', { clientX: x, clientY: y }));
-    await sleep(60);
   }
   await sleep(200);
   return performance.now() - lastSeen < 500;
+}
+
+// Accuracy check: the teacher looks at a dot that was not used for training; returns how
+// far (in pixels) the predictions were from it, or null when there were too few.
+async function checkDot(x, y) {
+  tracker.removeMouseEventListeners();
+  await sleep(800);                       // time for the eyes to arrive
+  probe = [];
+  await sleep(900);
+  const got = probe; probe = null;
+  if (got.length < 5) return null;
+  return Math.hypot(median(got.map(p => p.x)) - x, median(got.map(p => p.y)) - y);
 }
 
 // Opens the nine-point calibration. Also the entry point for a "recalibrate gaze" button.
@@ -149,6 +173,7 @@ export async function calibrate() {
     return show('The eye tracker could not start. The mouse pointer still stands in for gaze.', 'Unavailable');
   }
   useEyes(false);
+  error = null;
   save(false);
   await wg.clearData();
   wg.resume();
@@ -156,12 +181,17 @@ export async function calibrate() {
   show('Look at each dot and say "next".', 'Calibrating');
   calibration.open({
     record: recordDot,
-    done(finished) {
+    check: checkDot,
+    done(finished, measured) {
       wg.removeMouseEventListeners();
+      probe = null;
       if (!finished) return show('Calibration stopped. The mouse pointer stands in for gaze.', 'Gaze');
+      error = measured;
       save(true);
       useEyes(true);
-      show('Gaze calibrated. Look at an object and say "circle this".', 'Gaze');
+      const off = error == null ? '' : ` It is about ${Math.round(error)} px off.`;
+      if (error > ROUGH_PX) show(`Gaze calibrated, but roughly.${off} Keep your head still, face a light, and say "calibrate gaze" to try again.`, 'Gaze');
+      else show(`Gaze calibrated.${off} Look at an object and say "circle this".`, 'Gaze');
     },
   });
 }
@@ -185,8 +215,9 @@ export function start() {
   // when the camera comes on: use the eyes if this laptop is already calibrated, otherwise say how to calibrate
   camera()?.addEventListener('loadeddata', async () => {
     if (!settings.gaze || calibration.isOpen()) return;
-    if (!saved()) return show('Camera on. Say "calibrate gaze" to point with your eyes; until then the mouse stands in.', 'Gaze');
-    try { await startTracker(); useEyes(true); show('Camera on. Eye tracking uses your saved calibration.', 'Gaze'); }
+    const s = saved();
+    if (!s) return show('Camera on. Say "calibrate gaze" to point with your eyes; until then the mouse stands in.', 'Gaze');
+    try { await startTracker(); error = s.error ?? null; useEyes(true); show('Camera on. Eye tracking uses your saved calibration.', 'Gaze'); }
     catch (err) { console.warn('gaze:', err); }
   });
 }
