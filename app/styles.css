@@ -59,6 +59,8 @@ body[data-mode=annotate] .rail button::before{content:attr(data-mode);display:bl
 body[data-mode=annotate] .strip{padding:4px 18px;font-size:14px}
 body[data-mode=annotate] .strip .btn{padding:3px 10px}
 body[data-mode=annotate] #commandInput{padding:3px 10px;width:220px}
+/* WebGazer keeps its hidden camera preview as an invisible 320x240 block in the top-left corner (Safari, Firefox); let clicks through to the rail */
+#webgazerVideoContainer{pointer-events:none}
 /* Gaze calibration screen */
 .calibration{position:fixed;inset:0;z-index:50;background:#fff}
 .cal-text{position:absolute;left:50%;top:24%;transform:translate(-50%,-50%);text-align:center;max-width:420px}
