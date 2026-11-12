@@ -35,11 +35,12 @@ export function open({ record, check, done }) {
 }
 
 function onKey(e) {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;   // leave browser shortcuts alone
+  e.stopPropagation();                              // arrows, P, Y, N must not act on the lesson behind this screen
   if (e.key === 'Escape') close();
   else if (e.key === ' ' || e.key === 'Enter') next();
   else return;
   e.preventDefault();
-  e.stopPropagation();
 }
 
 function place([x, y], hint, busy = false) {

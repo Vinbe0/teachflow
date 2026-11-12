@@ -22,8 +22,14 @@ export function open(onChange) {
   drawer.hidden = false;
   drawer.onchange = e => { const k = e.target.dataset.k; if (!k) return; settings[k] = e.target.checked; save(); onChange?.(k, settings[k]); };
   document.getElementById('closeDrawer').onclick = close;
+  window.addEventListener('keydown', onKey);
+}
+
+function onKey(e) {
+  if (e.key === 'Escape') close();
 }
 
 export function close() {
+  window.removeEventListener('keydown', onKey);
   document.getElementById('drawer').hidden = true;
 }

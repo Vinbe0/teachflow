@@ -63,7 +63,10 @@ register('global', [
 function handle(text, source = 'typed', words = null) {
   ctx.lastWords = words || text.split(/\s+/).map(word => ({ word, t: performance.now() }));
   const said = text.trim().toLowerCase();
-  if (strip.hasSuggestion() && (said === 'yes' || said === 'no')) { strip.answerSuggestion(said === 'yes'); return; }
+  if (strip.hasSuggestion()) {
+    if (said === 'yes' || said === 'no') { strip.answerSuggestion(said === 'yes'); return; }
+    strip.answerSuggestion(false);   // any other command drops the old "Did you mean", so a later yes / no is not taken as its answer
+  }
   const { cmd, m, suggestion } = find(state.mode, text);
   emit('command', { text, source, ok: !!cmd });
   if (!cmd) {

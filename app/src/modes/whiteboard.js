@@ -7,7 +7,7 @@
 let seq = 0;
 
 function board(state) {
-  let b = state.boards.find(x => x.after === state.slide && !x.shapes.length);
+  let b = state.boards.findLast(x => x.after === state.slide);   // come back to the page already drawn for this slide
   if (!b) { b = { id: ++seq, after: state.slide, shapes: [] }; state.boards.push(b); }
   state.board = b;
   return b;

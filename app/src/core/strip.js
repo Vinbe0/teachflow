@@ -15,7 +15,7 @@ export function show(heard, chip) {
 }
 
 export function defer(label, run) {
-  cancel(true);
+  if (pending) { const first = pending; cancel(true); first.run(); }   // a new edit confirms the one still waiting
   const bar = $('cancelBar');
   bar.hidden = false;
   bar.firstElementChild.style.transition = 'none';
@@ -24,13 +24,14 @@ export function defer(label, run) {
     bar.firstElementChild.style.transition = `width ${CANCEL_MS}ms linear`;
     bar.firstElementChild.style.width = '0%';
   });
-  pending = setTimeout(() => { pending = null; bar.hidden = true; run(); show(label, 'Done'); }, CANCEL_MS);
+  const timer = setTimeout(() => { pending = null; bar.hidden = true; run(); show(label, 'Done'); }, CANCEL_MS);
+  pending = { timer, run };
   show(label, 'Say "cancel" or show an open palm');
 }
 
 export function cancel(silent = false) {
   if (!pending) return false;
-  clearTimeout(pending); pending = null;
+  clearTimeout(pending.timer); pending = null;
   $('cancelBar').hidden = true;
   if (!silent) show('Cancelled.', 'Cancelled');
   return true;
