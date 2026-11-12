@@ -2,17 +2,191 @@
 // Owner: Achmatylla Nassimi.
 // Emits: gaze { x, y } (viewport pixels, about 30 per second) and tracking { source: 'gaze', ok }.
 //
-// TODO(Achmatylla):
-//  - load WebGazer.js and start it on the shared webcam
-//  - nine-point calibration screen: look at a dot, say "next", record the sample
-//  - smooth the samples (moving average over ~150 ms) before emitting
-//  - save calibration per laptop in localStorage, offer "recalibrate" in settings
-// Until then the mouse pointer stands in for gaze.
+// How it runs:
+//  - Until the eyes are calibrated the mouse pointer stands in for gaze (gaze { simulated: true }).
+//  - "calibrate gaze" (or calibrate() from the settings drawer) loads WebGazer, starts it on the
+//    camera stream the app already opened (#camera) and shows the nine-point screen.
+//  - WebGazer keeps the calibration in the browser; we remember in localStorage that this
+//    laptop is calibrated, so next time eye tracking starts as soon as the camera is on.
 import { emit } from '../core/events.js';
+import { register } from '../core/commands.js';
+import { show } from '../core/strip.js';
+import { settings } from '../ui/settings.js';
+import * as calibration from '../ui/calibration.js';
+
+const WEBGAZER = 'https://cdn.jsdelivr.net/npm/webgazer@3.5.3/dist';
+const KEY = 'teachflow-gaze';
+const EMIT_MS = 33;           // about 30 gaze events per second
+const SMOOTH_MS = 150;        // samples are averaged over this window
+const JUMP_PX = 150;          // a sample this far from the window's median is a tracker jump
+const LOST_MS = 600;          // no eyes for this long -> tracking lost
+const SAMPLES_PER_DOT = 5;
+
+let source = 'mouse';         // 'mouse' | 'eyes'
+let tracker = null;           // window.webgazer once it runs
+let starting = null;
+let lastSeen = 0, lastEmit = 0, trackingOk = null;
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const camera = () => document.getElementById('camera');
+const median = values => { const s = [...values].sort((a, b) => a - b); return s[s.length >> 1]; };
+
+// Moving average over the last `windowMs`. Samples far from the window's median are left
+// out, so one wild prediction does not drag the point away, while a real eye movement
+// (where most of the window has moved) still comes through at once.
+export function createSmoother(windowMs = SMOOTH_MS, jumpPx = JUMP_PX) {
+  let samples = [];
+  return {
+    push(x, y, t = performance.now()) {
+      samples.push({ x, y, t });
+      samples = samples.filter(s => t - s.t <= windowMs);
+      const mx = median(samples.map(s => s.x)), my = median(samples.map(s => s.y));
+      const kept = samples.filter(s => Math.hypot(s.x - mx, s.y - my) <= jumpPx);
+      return { x: kept.reduce((a, s) => a + s.x, 0) / kept.length, y: kept.reduce((a, s) => a + s.y, 0) / kept.length };
+    },
+    reset() { samples = []; },
+  };
+}
+const smoother = createSmoother();
+
+// ---- saved calibration (per laptop)
+function saved() {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY));
+    // predictions are in window pixels, so a calibration for a very different window size is no use
+    const fits = s && Math.abs(s.w - innerWidth) < innerWidth * 0.15 && Math.abs(s.h - innerHeight) < innerHeight * 0.15;
+    return fits ? s : null;
+  } catch { return null; }
+}
+function save(on) {
+  try {
+    if (on) localStorage.setItem(KEY, JSON.stringify({ at: Date.now(), w: innerWidth, h: innerHeight }));
+    else localStorage.removeItem(KEY);
+  } catch { /* private window */ }
+}
+
+// ---- WebGazer
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = src; s.onload = resolve; s.onerror = () => reject(new Error(`Could not load ${src}`));
+    document.head.append(s);
+  });
+}
+
+function setTracking(ok) {
+  if (ok === trackingOk) return;
+  trackingOk = ok;
+  emit('tracking', { source: 'gaze', ok });
+}
+
+// Called by WebGazer on every frame; `data` is null when it sees no eyes (or has no calibration yet).
+function onPrediction(data) {
+  const now = performance.now();
+  if (data) lastSeen = now;
+  if (source !== 'eyes') return;
+  if (!data) { if (now - lastSeen > LOST_MS) setTracking(false); return; }
+  setTracking(true);
+  const x = Math.min(innerWidth, Math.max(0, data.x)), y = Math.min(innerHeight, Math.max(0, data.y));
+  const point = smoother.push(x, y, now);
+  if (!settings.gaze || now - lastEmit < EMIT_MS) return;
+  lastEmit = now;
+  emit('gaze', point);
+}
+
+function startTracker() {
+  if (tracker) return Promise.resolve(tracker);
+  starting ??= (async () => {
+    const stream = camera()?.srcObject;
+    if (!stream) throw new Error('camera is off');
+    if (!window.webgazer) await loadScript(`${WEBGAZER}/webgazer.js`);
+    const wg = window.webgazer;
+    Object.assign(wg.params, {
+      faceMeshSolutionPath: `${WEBGAZER}/mediapipe/face_mesh`,
+      showVideoPreview: false, showVideo: false, showFaceOverlay: false, showFaceFeedbackBox: false, showGazeDot: false,
+    });
+    wg.setStaticVideo(stream);          // use the stream the app already has instead of opening the camera again
+    wg.setGazeListener(onPrediction);
+    wg.begin();
+    for (let i = 0; i < 150 && !wg.isReady(); i++) await sleep(100);
+    if (!wg.isReady()) throw new Error('WebGazer did not start');
+    wg.removeMouseEventListeners();     // we train it only on the calibration dots, not on every mouse move
+    tracker = wg;
+    return wg;
+  })().catch(err => { starting = null; throw err; });
+  return starting;
+}
+
+function useEyes(on) {
+  source = on ? 'eyes' : 'mouse';
+  smoother.reset();
+  lastSeen = performance.now();
+  if (!on) trackingOk = null;
+}
+
+// Look at one calibration dot: feed WebGazer a few samples at the dot's position.
+// WebGazer stores what it learned only on click events, so the samples are sent as clicks.
+// Resolves to false when no eyes were seen.
+async function recordDot(x, y) {
+  for (let i = 0; i < SAMPLES_PER_DOT; i++) {
+    document.dispatchEvent(new MouseEvent('click', { clientX: x, clientY: y }));
+    await sleep(60);
+  }
+  await sleep(200);
+  return performance.now() - lastSeen < 500;
+}
+
+// Opens the nine-point calibration. Also the entry point for a "recalibrate gaze" button.
+export async function calibrate() {
+  if (calibration.isOpen()) return;
+  if (!settings.gaze) return show('Gaze pointing is off. Turn it on in settings first.', 'Gaze off');
+  if (!camera()?.srcObject) return show('Turn the camera on first, then say "calibrate gaze".', 'Camera off');
+  show('Starting the eye tracker…', 'Gaze');
+  let wg;
+  try { wg = await startTracker(); }
+  catch (err) {
+    console.warn('gaze:', err);
+    return show('The eye tracker could not start. The mouse pointer still stands in for gaze.', 'Unavailable');
+  }
+  useEyes(false);
+  save(false);
+  await wg.clearData();
+  wg.resume();
+  wg.addMouseEventListeners();
+  show('Look at each dot and say "next".', 'Calibrating');
+  calibration.open({
+    record: recordDot,
+    done(finished) {
+      wg.removeMouseEventListeners();
+      if (!finished) return show('Calibration stopped. The mouse pointer stands in for gaze.', 'Gaze');
+      save(true);
+      useEyes(true);
+      show('Gaze calibrated. Look at an object and say "circle this".', 'Gaze');
+    },
+  });
+}
+
+// ---- commands (spoken or typed)
+register('global', [
+  { phrase: /^(re)?calibrate( my)? gaze$/, example: 'calibrate gaze', run: () => { calibrate(); return null; } },
+  { phrase: /^next$/, run: () => (calibration.isOpen() ? (calibration.next(), null) : 'Say "next slide" to change the slide.') },
+  { phrase: /^(stop|skip) calibration$/, run: () => (calibration.isOpen() ? (calibration.close(), null) : 'No calibration is running.') },
+]);
 
 export function start() {
   // the mouse stands in for gaze; like a real tracker it reports ~10 times a second even when still
   let pos = null;
   window.addEventListener('mousemove', e => { pos = { x: e.clientX, y: e.clientY }; });
-  setInterval(() => { if (pos) emit('gaze', { ...pos, simulated: true }); }, 100);
+  setInterval(() => {
+    if (tracker) settings.gaze ? tracker.resume() : tracker.pause();   // no face tracking while gaze is switched off
+    if (source === 'mouse' && pos && settings.gaze) emit('gaze', { ...pos, simulated: true });
+  }, 100);
+
+  // when the camera comes on: use the eyes if this laptop is already calibrated, otherwise say how to calibrate
+  camera()?.addEventListener('loadeddata', async () => {
+    if (!settings.gaze || calibration.isOpen()) return;
+    if (!saved()) return show('Camera on. Say "calibrate gaze" to point with your eyes; until then the mouse stands in.', 'Gaze');
+    try { await startTracker(); useEyes(true); show('Camera on. Eye tracking uses your saved calibration.', 'Gaze'); }
+    catch (err) { console.warn('gaze:', err); }
+  });
 }

@@ -49,5 +49,21 @@ svg.mark-blue .supply,svg.mark-blue .demand{stroke:var(--blue)}svg.mark-red .sup
 .drawer{position:fixed;right:0;top:0;bottom:0;width:320px;background:#fff;border-left:1px solid var(--hair);box-shadow:-4px 0 16px #0000001a;padding:20px;display:flex;flex-direction:column;gap:6px}
 .drawer .row{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--lav)}
 .drawer input{accent-color:var(--indigo)}
+/* Annotate mode: gaze feedback, and the rail and command strip step back so the slide gets the room */
+.gaze-target{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--sel)}
+.move-source{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--indigo);background:var(--sel)}
+body[data-mode=annotate] .layout{grid-template-columns:52px 1fr 240px}
+body[data-mode=annotate] .rail{padding-inline:4px}
+body[data-mode=annotate] .rail button{font-size:0;padding:10px 0}
+body[data-mode=annotate] .rail button::before{content:attr(data-mode);display:block;margin:auto;width:1.2em;overflow:hidden;white-space:nowrap;letter-spacing:1em;text-transform:uppercase;font-size:15px;font-weight:600}
+body[data-mode=annotate] .strip{padding:4px 18px;font-size:14px}
+body[data-mode=annotate] .strip .btn{padding:3px 10px}
+body[data-mode=annotate] #commandInput{padding:3px 10px;width:220px}
+/* Gaze calibration screen */
+.calibration{position:fixed;inset:0;z-index:50;background:#fff}
+.cal-text{position:absolute;left:50%;top:24%;transform:translate(-50%,-50%);text-align:center;max-width:420px}
+.cal-text h2{margin:0 0 6px}.cal-text p{color:var(--muted);margin:0 0 12px}
+.cal-dot{position:absolute;width:28px;height:28px;margin:-14px 0 0 -14px;padding:0;border-radius:50%;border:6px solid var(--sel);background:var(--indigo);cursor:pointer;transition:transform .2s}
+.cal-dot.busy{transform:scale(.55);background:var(--green)}
 @media (prefers-reduced-motion: reduce){*{transition:none!important}}
-@media (max-width:900px){.layout{grid-template-columns:72px 1fr}.side{display:none}.with-panel{grid-template-columns:1fr}#commandInput{width:160px}}
+@media (max-width:900px){.layout,body[data-mode=annotate] .layout{grid-template-columns:72px 1fr}body[data-mode=annotate] .layout{grid-template-columns:52px 1fr}.side{display:none}.with-panel{grid-template-columns:1fr}#commandInput{width:160px}}

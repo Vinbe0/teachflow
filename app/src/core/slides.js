@@ -27,6 +27,8 @@ function marks(state, target) {
 
 export function renderSlide(state) {
   const s = deck[state.slide];
+  // Annotate mode can reorder the points ("put that there"); ids keep the original index so marks follow the text
+  const order = state.pointOrder?.[state.slide] || s.points.map((_, i) => i);
   return `<article class="slide">
     <p class="kicker">Slide ${state.slide + 1} of ${deck.length}</p>
     <h1>${s.title}</h1><p class="sub">${s.sub}</p>
@@ -36,7 +38,7 @@ export function renderSlide(state) {
         <line x1="60" y1="40" x2="360" y2="210" class="demand"/><line x1="60" y1="210" x2="360" y2="40" class="supply"/>
         <circle cx="210" cy="125" r="6" class="point"/>
       </svg>
-      <ul class="points">${s.points.map((p, i) => `<li data-target="point-${i}" data-label="${p}" class="${marks(state, `point-${i}`)}">${p}</li>`).join('')}</ul>
+      <ul class="points">${order.map(i => `<li data-target="point-${i}" data-label="${s.points[i]}" class="${marks(state, `point-${i}`)}">${s.points[i]}</li>`).join('')}</ul>
     </div>
   </article>`;
 }
