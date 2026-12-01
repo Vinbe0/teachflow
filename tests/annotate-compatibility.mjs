@@ -1,4 +1,4 @@
-// Supplemental suite: requires the pinned unmerged branch object, never merges it.
+// Checks against the integrated Annotate implementation.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createAnnotateApp } from './helpers/annotate-branch.mjs';
@@ -83,11 +83,11 @@ test('gaze disabled and calibration without a camera fail with useful feedback',
   assert.match(app.ids.heard.textContent, /Turn the camera on first/);
 });
 
-test('legacy Annotate action metadata remains explicitly unknown in telemetry', async () => {
+test('Annotate action telemetry retains the selected target', async () => {
   const app = await createAnnotateApp();
   app.lookAt(0);
   app.type('circle this');
-  assert.equal(app.ns('core/strip.js').getSnapshot().targetId, null);
+  assert.equal(app.ns('core/strip.js').getSnapshot().targetId, 'point-0');
   assert.equal(app.ns('core/strip.js').getSnapshot().pageId, 'slide:1');
 });
 
@@ -96,7 +96,7 @@ test('required recovery behavior: cancel must discard a two-step move source', a
   const before = [...(app.state.pointOrder?.[1] || [0, 1, 2])];
   app.lookAt(0);
   app.type('put that there');
-  app.type('cancel');
+  app.key('p');
   app.lookAt(1);
   app.type('there');
   app.clock.advance(1500);

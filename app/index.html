@@ -11,6 +11,8 @@
     <span class="brand"><span class="mark">T</span>TeachFlow</span>
     <span class="pill" id="modeName">Present mode</span>
     <span class="spacer"></span>
+    <button type="button" class="btn" id="pdfBtn">Open PDF</button>
+    <input type="file" id="pdfInput" accept="application/pdf,.pdf" aria-label="Choose a PDF lesson" hidden>
     <button class="btn" id="cameraBtn">Turn camera on</button>
     <button class="btn" id="settingsBtn" aria-label="Settings">Settings</button>
   </header>
@@ -28,7 +30,7 @@
     <aside class="side">
       <video id="camera" autoplay muted playsinline hidden></video>
       <p class="muted" id="examples"></p>
-      <p class="muted">Browser speech recognition is available through Mic when supported. Hand and head gestures currently use keyboard stand-ins: arrow keys = swipe, P = cancel, Y / N = nod / shake. The mouse pointer simulates gaze.</p>
+      <p class="muted">With the camera on, swipe to change slides or hold an open palm to cancel. Keyboard controls: arrows change slides, P cancels, and Y or N answers a quiz. The pointer can stand in for gaze.</p>
     </aside>
   </div>
   <footer class="strip">

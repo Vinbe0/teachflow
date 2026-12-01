@@ -169,7 +169,11 @@ test('mouse-gaze annotation is cancelled on mode change before slide navigation'
   const app = await createApp();
   app.type('whiteboard mode');
   app.type('annotate mode');
-  app.setTarget({ dataset: { target: 'chart', label: 'chart' }, closest() { return this; } });
+  app.setTargets([{
+    dataset: { target: 'chart', label: 'chart' },
+    getBoundingClientRect: () => ({ left: 50, top: 50, right: 150, bottom: 150 }),
+    classList: { toggle() {} },
+  }]);
   app.mouse(100, 100);
   app.clock.advance(100);
   assert.equal(app.ns('core/events.js').recent('gaze')[0].simulated, true);
@@ -261,7 +265,11 @@ test('same-mode navigation cancels an annotation before application, including a
     { phrase: 'next slide', run: (m, ctx) => ctx.go(1) },
     { phrase: 'go back', run: (m, ctx) => ctx.go(-1) },
   ]);
-  app.setTarget({ dataset: { target: 'chart', label: 'chart' }, closest() { return this; } });
+  app.setTargets([{
+    dataset: { target: 'chart', label: 'chart' },
+    getBoundingClientRect: () => ({ left: 50, top: 50, right: 150, bottom: 150 }),
+    classList: { toggle() {} },
+  }]);
   app.ns('core/events.js').emit('gaze', { x: 100, y: 100 });
   app.type('circle this');
   app.type('next slide');

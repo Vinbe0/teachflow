@@ -1,4 +1,4 @@
-// Supplemental checks against pinned unmerged Annotate source, never merged.
+// Checks against the integrated Annotate implementation.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createAnnotateApp } from './helpers/annotate-branch.mjs';
@@ -33,7 +33,7 @@ test('confirmed speech annotations retain Phase 1 cancellation and pending-edit 
   assert.equal(a.ns('core/strip.js').getSnapshot().status, 'cancelled');
 });
 
-test('changed multi-final speech results navigate through the unmerged mode without replay', async () => {
+test('changed multi-final speech results navigate through Annotate without replay', async () => {
   const a = await setup();
   a.rec.result([result('next slide'), result('go back')]);
   assert.equal(a.state.slide, 1);

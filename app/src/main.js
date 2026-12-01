@@ -3,9 +3,11 @@
 import { emit, on } from './core/events.js';
 import { register, plan, examples, normalise, confirmation } from './core/commands.js';
 import * as strip from './core/strip.js';
-import { deck } from './core/slides.js';
+import { lessonSlides } from './core/slides.js';
+import { createPdfView, openPdf } from './core/pdf.js';
 import { renderPageStrip, navigatePage, goToBoardPage } from './core/page-navigation.js';
 import * as speech from './input/speech.js';
+import { createCamera } from './core/camera.js';
 import * as hands from './input/hands.js';
 import * as head from './input/head.js';
 import * as gaze from './input/gaze.js';
@@ -20,15 +22,29 @@ const modes = { present, annotate, quiz, whiteboard };
 const state = { mode: 'present', slide: 1, annotations: [], boards: [], board: null };
 const stage = document.getElementById('stage');
 
+const pdfView = createPdfView();
+let importRequest = 0;
+let visibleSlide = null;
+let visibleLesson;
+
 const ctx = {
   state, stage, lastWords: [],
   show: strip.show,
   render,
   go(delta) {
-    const next = Math.min(deck.length - 1, Math.max(0, state.slide + delta));
-    if (next === state.slide) return 'No more slides that way.';
-    state.slide = next; render();
-    return `Slide ${next + 1} of ${deck.length}.`;
+    const next = Math.min(lessonSlides(state).length, Math.max(1, state.slide + delta + 1));
+    if (next === state.slide + 1) return 'No more slides that way.';
+    return ctx.goToSlide(next);
+  },
+  goToSlide(number) {
+    const count = lessonSlides(state).length;
+    if (!Number.isSafeInteger(number) || number < 1 || number > count) {
+      return `Choose a slide from 1 to ${count}.`;
+    }
+    if (state.slide === number - 1) return `Already on Slide ${number}.`;
+    state.slide = number - 1;
+    render();
+    return `Slide ${number} of ${count}.`;
   },
   annotate(target, type) { state.annotations.push({ slide: state.slide, target, type }); render(); },
   setMode,
@@ -53,10 +69,23 @@ function render() {
   strip.setContext(commandContext());
   document.body.dataset.mode = state.mode;
   stage.innerHTML = modes[state.mode].render(state);
+  pdfView.mount(state, stage);
+  const slide = state.mode === 'whiteboard' ? null : state.slide;
+  if (slide !== null && (slide !== visibleSlide || state.lesson !== visibleLesson)) {
+    stage.querySelector?.('.slide')?.classList.add('slide-arriving');
+  }
+  visibleSlide = slide;
+  visibleLesson = state.lesson;
   document.getElementById('modeName').textContent = `${modes[state.mode].label} mode`;
   document.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('active', b.dataset.mode === state.mode));
   document.getElementById('examples').textContent = 'Try: ' + examples(state.mode).slice(0, 4).map(e => `"${e}"`).join(', ');
   renderPageStrip(state, document.getElementById('pageStrip'));
+}
+
+function cancelCommand() {
+  const cancelledMove = state.mode === 'annotate' && annotate.cancelMove();
+  if (strip.cancel()) return null;
+  return cancelledMove ? 'Move cancelled.' : 'Nothing to cancel.';
 }
 
 // ---- commands
@@ -64,7 +93,7 @@ for (const m of Object.values(modes)) register(m.id, m.commands);
 register('global', [
   { phrase: /^(present|annotate|quiz|whiteboard) mode$/, example: 'quiz mode', run: m => setMode(m[1]) },
   { phrase: /^go to board page(?: (.+))?$/, example: 'go to board page', run: (m, ctx) => goToBoardPage(ctx, m[1]) },
-  { phrase: 'cancel', example: 'cancel', run: () => (strip.cancel() ? null : 'Nothing to cancel.') },
+  { phrase: 'cancel', example: 'cancel', run: cancelCommand },
   { phrase: 'open settings', example: 'open settings', run: () => { settingsUI.open(onSetting); return 'Settings opened.'; } },
   { phrase: 'start listening', example: 'start listening', run: () => { startListening(); return null; } },
   { phrase: 'stop listening', example: 'stop listening', run: () => { speech.stop(); return null; } },
@@ -147,7 +176,14 @@ on('speech:final', e => settings.speech && handle(e.text, 'speech', e.words, { c
 on('gesture', e => {
   if (!settings.hands) return;
   if (e.name === 'open-palm') return handle('cancel', 'gesture');
-  if (['present', 'annotate'].includes(state.mode)) handle(e.name === 'swipe-left' ? 'next slide' : 'go back', 'gesture');
+  if (!['present', 'annotate'].includes(state.mode)) return;
+  if (e.name === 'swipe-left') handle('next slide', 'gesture');
+  if (e.name === 'swipe-right') handle('go back', 'gesture');
+});
+on('tracking', event => {
+  if (event.source === 'hands' && event.error) {
+    strip.show('Hand tracking is unavailable. Arrow keys and P still work.', 'Hands');
+  }
 });
 on('head', e => {
   if (!settings.head) return;
@@ -157,6 +193,8 @@ on('head', e => {
 
 function onSetting(key, value) {
   if (key === 'speech' && !value) speech.stop();
+  if (key === 'hands' && !value) hands.stop();
+  if (key === 'hands' && value && camera.active) hands.start(video);
 }
 
 const pageStrip = document.getElementById('pageStrip');
@@ -167,6 +205,46 @@ pageStrip.onclick = e => {
   const feedback = navigatePage(button.dataset.pageId, ctx);
   if (typeof feedback === 'string') strip.show(feedback, 'Page');
 };
+
+async function importLesson(file) {
+  const request = ++importRequest;
+  strip.show('Opening PDF…', 'Lesson');
+  let lesson;
+  try {
+    lesson = await openPdf(file);
+  } catch (error) {
+    if (request !== importRequest) return;
+    const message = error.name === 'PasswordException'
+      ? 'Open an unlocked copy of this PDF.'
+      : 'Could not open this PDF. Check the file and your internet connection, then retry.';
+    strip.show(message, 'PDF unavailable');
+    return;
+  }
+  if (request !== importRequest) {
+    void lesson.destroy().catch(() => {});
+    return;
+  }
+
+  const previous = state.lesson;
+  strip.cancel(true);
+  annotate.resetLesson?.();
+  Object.assign(state, { lesson, slide: 0, annotations: [], pointOrder: {}, boards: [], board: null });
+  if (state.mode === 'present') render();
+  else setMode('present');
+  if (previous) void previous.destroy().catch(() => {});
+  strip.show(`${file.name} · ${lesson.slides.length} slides`, 'Lesson opened');
+}
+
+const pdfInput = document.getElementById('pdfInput');
+const pdfButton = document.getElementById('pdfBtn');
+if (pdfButton && pdfInput) {
+  pdfButton.onclick = () => pdfInput.click();
+  pdfInput.onchange = () => {
+    const file = pdfInput.files[0];
+    pdfInput.value = '';
+    if (file) void importLesson(file);
+  };
+}
 
 document.getElementById('commandForm').onsubmit = e => {
   e.preventDefault();
@@ -182,17 +260,40 @@ document.getElementById('settingsBtn').onclick = () => settingsUI.open(onSetting
 document.getElementById('suggestYes').onclick = () => strip.answerSuggestion(true);
 document.getElementById('suggestNo').onclick = () => strip.answerSuggestion(false);
 document.querySelectorAll('[data-mode]').forEach(b => (b.onclick = () => handle(`${b.dataset.mode} mode`, 'click')));
-document.getElementById('cameraBtn').onclick = async () => {
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
-    const video = document.getElementById('camera');
-    video.srcObject = stream; video.hidden = false;
-    hands.start(video); head.start(video);
-    strip.show('Camera on.', 'Camera');
-  } catch { strip.show('Camera not available. Keyboard simulation is still on.', 'No camera'); }
-};
+const video = document.getElementById('camera');
+const cameraButton = document.getElementById('cameraBtn');
+const camera = createCamera(video, () => navigator.mediaDevices.getUserMedia({ video: true, audio: false }));
 
-// keyboard and mouse stand in for the recognisers until they are built
-hands.start(null); head.start(null); gaze.start();
+function stopCamera() {
+  hands.stop();
+  head.stop?.();
+  try { gaze.cameraStopped?.(); } finally { camera.stop(); }
+  cameraButton.textContent = 'Turn camera on';
+}
+
+cameraButton.onclick = async () => {
+  if (cameraButton.disabled) return;
+  if (camera.active) {
+    stopCamera();
+    strip.show('Camera off.', 'Camera');
+    return;
+  }
+  cameraButton.disabled = true;
+  try {
+    if (!await camera.start()) return;
+    if (settings.hands) hands.start(video);
+    if (settings.head) head.start(video);
+    cameraButton.textContent = 'Turn camera off';
+    strip.show('Camera on.', 'Camera');
+  } catch {
+    strip.show('Camera not available. Keyboard simulation is still on.', 'No camera');
+  } finally {
+    cameraButton.disabled = false;
+  }
+};
+globalThis.addEventListener?.('pagehide', stopCamera);
+
+// Keyboard and mouse controls stay available with the camera off.
+hands.installKeyboard(); head.start(null); gaze.start();
 render();
 strip.show('Type a command below, or press the mic button.', 'Ready');

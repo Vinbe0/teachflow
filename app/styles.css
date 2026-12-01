@@ -54,5 +54,41 @@ svg.mark-blue .supply,svg.mark-blue .demand{stroke:var(--blue)}svg.mark-red .sup
 .drawer{position:fixed;right:0;top:0;bottom:0;width:320px;background:#fff;border-left:1px solid var(--hair);box-shadow:-4px 0 16px #0000001a;padding:20px;display:flex;flex-direction:column;gap:6px}
 .drawer .row{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--lav)}
 .drawer input{accent-color:var(--indigo)}
+/* Annotate mode: gaze feedback, and the rail and command strip step back so the slide gets the room */
+.layout{transition:grid-template-columns .25s ease}
+.rail,.strip,.strip .btn,#commandInput{transition:padding .25s ease,font-size .25s ease,width .25s ease}
+.rail button{white-space:nowrap;overflow:hidden;transition:padding .25s ease,letter-spacing .25s ease}
+.gaze-target{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--sel)}
+.move-source{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--indigo);background:var(--sel)}
+body[data-mode=annotate] .layout{grid-template-columns:52px 1fr 240px}
+body[data-mode=annotate] .rail{padding-inline:4px}
+body[data-mode=annotate] .rail button{padding:10px 0 10px 16px;text-align:left;letter-spacing:3em}
+body[data-mode=annotate] .strip{padding:4px 18px;font-size:14px}
+body[data-mode=annotate] .strip .btn{padding:3px 10px}
+body[data-mode=annotate] .cancel-bar{bottom:-3px}
+body[data-mode=annotate] #commandInput{padding:3px 10px;width:220px}
+/* WebGazer keeps its hidden camera preview as an invisible 320x240 block in the top-left corner (Safari, Firefox); let clicks through to the rail */
+#webgazerVideoContainer{pointer-events:none}
+/* Gaze calibration screen */
+.calibration{position:fixed;inset:0;z-index:50;background:#fff}
+.cal-text{position:absolute;left:50%;top:24%;transform:translate(-50%,-50%);text-align:center;max-width:420px}
+.cal-text h2{margin:0 0 6px}.cal-text p{color:var(--muted);margin:0 0 12px}
+.cal-dot{position:absolute;width:28px;height:28px;margin:-14px 0 0 -14px;padding:0;border-radius:50%;border:6px solid var(--sel);background:var(--indigo);cursor:pointer;transition:transform .2s}
+.cal-dot.busy{transform:scale(.55);background:var(--green)}
 @media (prefers-reduced-motion: reduce){*{transition:none!important}}
-@media (max-width:900px){.layout{grid-template-columns:72px 1fr}.side{display:none}.with-panel{grid-template-columns:1fr}#commandInput{width:160px}}
+@media (max-width:900px){.layout,body[data-mode=annotate] .layout{grid-template-columns:72px 1fr}body[data-mode=annotate] .layout{grid-template-columns:52px 1fr}.side{display:none}.with-panel{grid-template-columns:1fr}#commandInput{width:160px}}
+.stage [data-target].pending-target{outline:3px dashed #925500;outline-offset:5px}
+
+.pdf-slide{height:auto;padding:18px}
+.pdf-frame{position:relative;margin:12px auto 0;max-width:100%}
+.pdf-canvas,.pdf-overlay{position:absolute;inset:0}
+.pdf-canvas canvas{display:block;width:100%;height:100%}
+.pdf-overlay{overflow:hidden}
+.pdf-region{position:absolute}
+.pdf-region[data-target^="pdf-text-"]{z-index:1}
+.pdf-region.mark-highlight{background:#ffd43b66}
+.pdf-region.mark-blue,.pdf-region.mark-red,.pdf-region.mark-green{box-shadow:inset 0 0 0 2px currentColor}
+@media (prefers-reduced-motion: no-preference){
+  .slide-arriving{animation:slide-arrive .16s ease-out}
+  @keyframes slide-arrive{from{opacity:.6;transform:translateX(6px)}to{opacity:1;transform:translateX(0)}}
+}

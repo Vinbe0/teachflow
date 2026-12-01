@@ -21,7 +21,9 @@ python3 -m http.server 8000
 # open http://localhost:8000 in Chrome
 ```
 
-Speech recognition needs Chrome or Edge. Until the recognisers are built, the app simulates them:
+Use **Open PDF** to replace the sample lesson. Page numbers follow the original PDF even when the page strip includes boards. PDFs are read in the browser and the selected lesson lasts for the current session.
+
+In Chrome, turn on the camera to use hand gestures or calibrate gaze. The first use downloads pinned browser library and model assets. The Mic button uses the browser's speech recognition when available. These keyboard and mouse controls are also available:
 
 | Real input | Stand-in |
 | --- | --- |

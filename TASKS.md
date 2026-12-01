@@ -14,13 +14,13 @@ Each person owns one mode, one recogniser and one shared part. Tick items here w
 
 ## Achmatylla Nassimi: Annotate mode, gaze, fusion
 
-- [ ] WebGazer.js running on the shared webcam (`input/gaze.js`)
-- [ ] Nine-point calibration screen: look at the dot, say "next"
-- [ ] Smooth the gaze samples before they are used
-- [ ] Snap the gaze point to the nearest large object within about 120 px (`core/fusion.js`)
-- [ ] "put that there": move a text block on the slide
-- [ ] Undo for annotations
-- [ ] Collapse the rail and command strip while Annotate mode is active
+- [x] WebGazer.js running on the shared webcam (`input/gaze.js`)
+- [x] Nine-point calibration screen: look at the dot, say "next"
+- [x] Smooth the gaze samples before they are used
+- [x] Snap the gaze point to the nearest large object within about 120 px (`core/fusion.js`)
+- [x] "put that there": move a text block on the slide
+- [x] Undo for annotations
+- [x] Collapse the rail and command strip while Annotate mode is active
 
 ## Ademi Orynbek: Quiz mode, head gestures, settings
 

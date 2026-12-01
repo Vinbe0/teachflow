@@ -1,4 +1,4 @@
-// Supplemental navigation checks against the same pinned unmerged Annotate objects.
+// Checks against the integrated Annotate implementation.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createAnnotateApp } from './helpers/annotate-branch.mjs';
