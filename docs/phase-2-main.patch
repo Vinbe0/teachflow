@@ -1,0 +1,91 @@
+--- a/app/src/main.js
++++ b/app/src/main.js
+@@ -1,7 +1,7 @@
+ // App shell: stage, mode rail, command handling and input wiring.
+ // Owner: Nurassyl Mauletkali (integration). Each mode and input lives in its own file.
+ import { emit, on } from './core/events.js';
+-import { register, find, examples, normalise, confirmation } from './core/commands.js';
++import { register, plan, examples, normalise, confirmation } from './core/commands.js';
+ import * as strip from './core/strip.js';
+ import { deck } from './core/slides.js';
+ import * as speech from './input/speech.js';
+@@ -63,25 +63,50 @@
+   { phrase: /^(present|annotate|quiz|whiteboard) mode$/, example: 'quiz mode', run: m => setMode(m[1]) },
+   { phrase: 'cancel', example: 'cancel', run: () => (strip.cancel() ? null : 'Nothing to cancel.') },
+   { phrase: 'open settings', example: 'open settings', run: () => { settingsUI.open(onSetting); return 'Settings opened.'; } },
+-  { phrase: 'stop listening', example: 'stop listening', run: () => { speech.stop(); return 'Stopped listening.'; } },
++  { phrase: 'start listening', example: 'start listening', run: () => { startListening(); return null; } },
++  { phrase: 'stop listening', example: 'stop listening', run: () => { speech.stop(); return null; } },
++  { phrase: 'pause listening', example: 'pause listening', run: () => { speech.pause(); return null; } },
++  { phrase: 'resume listening', example: 'resume listening', run: () => { if (settings.speech) speech.resume(); else startListening(); return null; } },
+ ]);
+ 
+-function handle(text, source = 'typed', words = null) {
++function startListening() {
++  if (!settings.speech) return strip.show('Speech is disabled in Settings. Enable it before starting the microphone.', 'Disabled');
++  return speech.start();
++}
++
++function handle(text, source = 'typed', words = null, recognition = {}) {
+   ctx.lastWords = words || text.split(/\s+/).map(word => ({ word, t: performance.now() }));
+   const said = normalise(text);
++  const decision = plan(state.mode, text, { source, ...recognition });
+   if (strip.hasSuggestion()) {
+     const answer = confirmation(text);
+-    if (answer !== null) { strip.answerSuggestion(answer); return; }
+-    if (said !== 'cancel') strip.dismissSuggestion('another-command');
++    if (answer !== null) {
++      if (decision.needsConfirmation) { strip.remindSuggestion(); return; }
++      strip.answerSuggestion(answer); return;
++    }
++    if (decision.kind !== 'ignore' && said !== 'cancel') strip.dismissSuggestion('another-command');
+   }
+-  const { cmd, m, suggestion } = find(state.mode, text);
++  if (decision.kind === 'ignore') return;
++  const { cmd, m, suggestion } = decision;
+   emit('command', { text, source, ok: !!cmd });
+-  if (!cmd) {
+-    if (suggestion) strip.askSuggestion(suggestion, p => handle(p, source));
+-    else strip.show(`"${text}" is not a command in ${modes[state.mode].label} mode.`, 'Not recognised');
++  if (cmd?.edits && strip.hasPending()) { strip.rejectPending(text); return; }
++  if (decision.kind === 'confirm' || decision.kind === 'suggest') {
++    strip.askSuggestion(cmd ? decision.text : suggestion,
++      p => handle(p, source, words, { ...recognition, confirmed: true }), {
++        reason: decision.kind === 'confirm' ? 'recognition-confidence' : 'text-similarity',
++        recognitionConfidence: decision.recognitionConfidence, textSimilarity: decision.textSimilarity,
++        sessionId: recognition.sessionId ?? null, resultId: recognition.resultId ?? null,
++      });
+     return;
+   }
+-  if (cmd.edits && strip.hasPending()) { strip.rejectPending(text); return; }
++  if (!cmd) {
++    strip.show(`"${text}" is not a command in ${modes[state.mode].label} mode.`, 'Not recognised');
++    return;
++  }
++  if (decision.kind === 'repeat') {
++    strip.show('Please repeat your Quiz answer clearly, or use Y / N.', 'Repeat answer');
++    return;
++  }
+   try {
+     const out = cmd.run(m, ctx);
+     if (out === false || out === null) return;
+@@ -113,7 +138,7 @@
+ 
+ // ---- inputs
+ on('speech:interim', e => strip.show(e.text, 'Listening'));
+-on('speech:final', e => settings.speech && handle(e.text, 'speech', e.words));
++on('speech:final', e => settings.speech && handle(e.text, 'speech', e.words, { confidence: e.confidence, sessionId: e.sessionId, resultId: e.resultId }));
+ on('gesture', e => {
+   if (!settings.hands) return;
+   if (e.name === 'open-palm') return handle('cancel', 'gesture');
+@@ -136,8 +161,8 @@
+   input.value = '';
+ };
+ document.getElementById('micBtn').onclick = () => {
+-  if (!speech.supported()) return strip.show('This browser has no speech recognition. Use Chrome, or type commands.', 'Unavailable');
+-  speech.start(); strip.show('Listening…', 'Listening');
++  if (speech.getStatus().requested) speech.stop();
++  else startListening();
+ };
+ document.getElementById('settingsBtn').onclick = () => settingsUI.open(onSetting);
+ document.getElementById('suggestYes').onclick = () => strip.answerSuggestion(true);

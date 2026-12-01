@@ -18,7 +18,12 @@ button,input{font:inherit}
 .rail{display:flex;flex-direction:column;gap:6px;padding:14px 10px;border-right:1px solid var(--lav);background:#fafafc}
 .rail button{border:1px solid transparent;background:none;border-radius:8px;padding:10px 4px;cursor:pointer}
 .rail button.active{background:var(--sel);color:var(--indigo);border-color:var(--indigo)}
+.workspace{display:grid;grid-template-rows:minmax(0,1fr) auto;min-width:0;min-height:0}
 .stage{padding:18px;overflow:auto;min-height:0}
+.page-strip{display:flex;align-items:center;gap:8px;overflow-x:auto;padding:10px 18px;border-top:1px solid var(--lav);background:#fff}
+.page-strip .page-strip-label{flex:0 0 auto;color:var(--muted);font-size:13px}
+.page-strip button{flex:0 0 auto;min-height:36px;white-space:nowrap}
+.page-strip button[aria-current="page"]{background:var(--sel);border-color:var(--indigo);color:var(--indigo);font-weight:600}
 .side{padding:14px;border-left:1px solid var(--lav)}
 .side video{width:100%;border-radius:8px;transform:scaleX(-1)}
 .muted{color:var(--muted);font-size:13px}

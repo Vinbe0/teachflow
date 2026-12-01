@@ -21,11 +21,14 @@
       <button data-mode="quiz">Quiz</button>
       <button data-mode="whiteboard">Board</button>
     </nav>
-    <main id="stage" class="stage" aria-live="polite"></main>
+    <div class="workspace">
+      <main id="stage" class="stage" aria-live="polite"></main>
+      <nav id="pageStrip" class="page-strip" aria-label="Lesson pages"></nav>
+    </div>
     <aside class="side">
       <video id="camera" autoplay muted playsinline hidden></video>
       <p class="muted" id="examples"></p>
-      <p class="muted">Until the recognisers are built: arrow keys = swipe, P = open palm, Y / N = nod / shake, the mouse pointer = gaze.</p>
+      <p class="muted">Browser speech recognition is available through Mic when supported. Hand and head gestures currently use keyboard stand-ins: arrow keys = swipe, P = cancel, Y / N = nod / shake. The mouse pointer simulates gaze.</p>
     </aside>
   </div>
   <footer class="strip">

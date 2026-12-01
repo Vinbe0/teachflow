@@ -1,9 +1,10 @@
 // App shell: stage, mode rail, command handling and input wiring.
 // Owner: Nurassyl Mauletkali (integration). Each mode and input lives in its own file.
 import { emit, on } from './core/events.js';
-import { register, find, examples } from './core/commands.js';
+import { register, plan, examples, normalise, confirmation } from './core/commands.js';
 import * as strip from './core/strip.js';
 import { deck } from './core/slides.js';
+import { renderPageStrip, navigatePage, goToBoardPage } from './core/page-navigation.js';
 import * as speech from './input/speech.js';
 import * as hands from './input/hands.js';
 import * as head from './input/head.js';
@@ -43,47 +44,106 @@ function setMode(mode) {
   return `${modes[mode].label} mode.`;
 }
 
+function commandContext() {
+  return { mode: state.mode, pageId: state.mode === 'whiteboard' && state.board
+    ? `board:${state.board.id}` : `slide:${state.slide}` };
+}
+
 function render() {
+  strip.setContext(commandContext());
   document.body.dataset.mode = state.mode;
   stage.innerHTML = modes[state.mode].render(state);
   document.getElementById('modeName').textContent = `${modes[state.mode].label} mode`;
   document.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('active', b.dataset.mode === state.mode));
   document.getElementById('examples').textContent = 'Try: ' + examples(state.mode).slice(0, 4).map(e => `"${e}"`).join(', ');
+  renderPageStrip(state, document.getElementById('pageStrip'));
 }
 
 // ---- commands
 for (const m of Object.values(modes)) register(m.id, m.commands);
 register('global', [
   { phrase: /^(present|annotate|quiz|whiteboard) mode$/, example: 'quiz mode', run: m => setMode(m[1]) },
+  { phrase: /^go to board page(?: (.+))?$/, example: 'go to board page', run: (m, ctx) => goToBoardPage(ctx, m[1]) },
   { phrase: 'cancel', example: 'cancel', run: () => (strip.cancel() ? null : 'Nothing to cancel.') },
   { phrase: 'open settings', example: 'open settings', run: () => { settingsUI.open(onSetting); return 'Settings opened.'; } },
-  { phrase: 'stop listening', example: 'stop listening', run: () => { speech.stop(); return 'Stopped listening.'; } },
+  { phrase: 'start listening', example: 'start listening', run: () => { startListening(); return null; } },
+  { phrase: 'stop listening', example: 'stop listening', run: () => { speech.stop(); return null; } },
+  { phrase: 'pause listening', example: 'pause listening', run: () => { speech.pause(); return null; } },
+  { phrase: 'resume listening', example: 'resume listening', run: () => { if (settings.speech) speech.resume(); else startListening(); return null; } },
 ]);
 
-function handle(text, source = 'typed', words = null) {
+function startListening() {
+  if (!settings.speech) return strip.show('Speech is disabled in Settings. Enable it before starting the microphone.', 'Disabled');
+  return speech.start();
+}
+
+function handle(text, source = 'typed', words = null, recognition = {}) {
   ctx.lastWords = words || text.split(/\s+/).map(word => ({ word, t: performance.now() }));
-  const said = text.trim().toLowerCase();
-  if (strip.hasSuggestion() && (said === 'yes' || said === 'no')) { strip.answerSuggestion(said === 'yes'); return; }
-  const { cmd, m, suggestion } = find(state.mode, text);
+  const said = normalise(text);
+  const decision = plan(state.mode, text, { source, ...recognition });
+  if (strip.hasSuggestion()) {
+    const answer = confirmation(text);
+    if (answer !== null) {
+      if (decision.needsConfirmation) { strip.remindSuggestion(); return; }
+      strip.answerSuggestion(answer); return;
+    }
+    if (decision.kind !== 'ignore' && said !== 'cancel') strip.dismissSuggestion('another-command');
+  }
+  if (decision.kind === 'ignore') return;
+  const { cmd, m, suggestion } = decision;
   emit('command', { text, source, ok: !!cmd });
+  if (cmd?.edits && strip.hasPending()) { strip.rejectPending(text); return; }
+  if (decision.kind === 'confirm' || decision.kind === 'suggest') {
+    strip.askSuggestion(cmd ? decision.text : suggestion,
+      p => handle(p, source, words, { ...recognition, confirmed: true }), {
+        reason: decision.kind === 'confirm' ? 'recognition-confidence' : 'text-similarity',
+        recognitionConfidence: decision.recognitionConfidence, textSimilarity: decision.textSimilarity,
+        sessionId: recognition.sessionId ?? null, resultId: recognition.resultId ?? null,
+      });
+    return;
+  }
   if (!cmd) {
-    if (suggestion) strip.askSuggestion(suggestion, p => handle(p, source));
-    else strip.show(`"${text}" is not a command in ${modes[state.mode].label} mode.`, 'Not recognised');
+    strip.show(`"${text}" is not a command in ${modes[state.mode].label} mode.`, 'Not recognised');
     return;
   }
-  const out = cmd.run(m, ctx);
-  if (out === false || out === null) return;
-  if (out && typeof out === 'object' && out.apply) {
-    if (cmd.edits) strip.defer(out.label, () => { out.apply(); render(); });
-    else { out.apply(); render(); strip.show(out.label, 'Done'); }
+  if (decision.kind === 'repeat') {
+    strip.show('Please repeat your Quiz answer clearly, or use Y / N.', 'Repeat answer');
     return;
   }
-  strip.show(typeof out === 'string' ? out : `"${text}"`, 'Done');
+  try {
+    const out = cmd.run(m, ctx);
+    if (out === false || out === null) return;
+    if (out && typeof out === 'object' && 'apply' in out) {
+      if (typeof out.apply !== 'function' || out.apply.constructor.name === 'AsyncFunction') {
+        throw new Error('An edit needs a synchronous apply callback.');
+      }
+      const origin = commandContext();
+      if (out.pageId != null && out.pageId !== origin.pageId) throw new Error('The edit belongs to another page.');
+      if (cmd.edits) strip.defer(out.label, () => {
+        const result = out.apply();
+        if (result !== false && !(result && typeof result.then === 'function')) render();
+        return result;
+      }, {
+        ...origin, targetId: out.targetId ?? null, source, validate: out.validate,
+        isCurrent: () => {
+          const current = commandContext();
+          return current.mode === origin.mode && current.pageId === origin.pageId;
+        },
+      });
+      else { out.apply(); render(); strip.show(out.label, 'Done'); }
+      return;
+    }
+    strip.show(typeof out === 'string' ? out : `"${text}"`, 'Done');
+  } catch (error) {
+    strip.fail(text, error, { ...commandContext(), source });
+  }
 }
 
 // ---- inputs
-on('speech:interim', e => strip.show(e.text, 'Listening'));
-on('speech:final', e => settings.speech && handle(e.text, 'speech', e.words));
+on('speech:interim', e => {
+  if (plan(state.mode, e.text, { source: 'speech' }).kind !== 'ignore') strip.show(e.text, 'Listening');
+});
+on('speech:final', e => settings.speech && handle(e.text, 'speech', e.words, { confidence: e.confidence, sessionId: e.sessionId, resultId: e.resultId }));
 on('gesture', e => {
   if (!settings.hands) return;
   if (e.name === 'open-palm') return handle('cancel', 'gesture');
@@ -99,6 +159,15 @@ function onSetting(key, value) {
   if (key === 'speech' && !value) speech.stop();
 }
 
+const pageStrip = document.getElementById('pageStrip');
+pageStrip.onclick = e => {
+  const button = e.target.closest('button[data-page-id]');
+  if (!button || !pageStrip.contains(button)) return;
+  strip.dismissSuggestion('page-selection');
+  const feedback = navigatePage(button.dataset.pageId, ctx);
+  if (typeof feedback === 'string') strip.show(feedback, 'Page');
+};
+
 document.getElementById('commandForm').onsubmit = e => {
   e.preventDefault();
   const input = document.getElementById('commandInput');
@@ -106,8 +175,8 @@ document.getElementById('commandForm').onsubmit = e => {
   input.value = '';
 };
 document.getElementById('micBtn').onclick = () => {
-  if (!speech.supported()) return strip.show('This browser has no speech recognition. Use Chrome, or type commands.', 'Unavailable');
-  speech.start(); strip.show('Listening…', 'Listening');
+  if (speech.getStatus().requested || speech.getStatus().active) speech.stop();
+  else startListening();
 };
 document.getElementById('settingsBtn').onclick = () => settingsUI.open(onSetting);
 document.getElementById('suggestYes').onclick = () => strip.answerSuggestion(true);
