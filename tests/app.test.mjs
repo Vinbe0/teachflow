@@ -107,6 +107,29 @@ test('another command in the same mode clears an old suggestion', async () => {
   assert.equal(app.ns('modes/quiz.js').quiz.yes, 1);
 });
 
+test('Quiz displays the tally while collecting typed and keyboard answers', async () => {
+  const app = await createApp();
+  app.type('quiz mode');
+  app.type('start question');
+  app.key('y');
+  assert.match(app.ids.stage.innerHTML, /Yes 1<\/p><div class="bar yes"[^>]*><i style="width:100%"/);
+  app.clock.advance(1200);
+  app.type('no');
+  assert.match(app.ids.stage.innerHTML, /No 1<\/p><div class="bar no"[^>]*><i style="width:50%"/);
+  app.type('show results');
+  assert.match(app.ids.stage.innerHTML, /Results/);
+});
+
+test('Quiz accepts the first answer immediately after starting the next question', async () => {
+  const app = await createApp();
+  app.type('quiz mode');
+  app.type('start question');
+  app.type('yes');
+  app.type('start question');
+  app.key('n');
+  assert.equal(app.ns('modes/quiz.js').quiz.no, 1);
+});
+
 test('cancel clears a suggestion even when there is no pending edit', async () => {
   const app = await createApp();
   app.type('nex slide');

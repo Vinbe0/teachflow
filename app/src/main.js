@@ -15,7 +15,7 @@ import * as settingsUI from './ui/settings.js';
 import { settings } from './ui/settings.js';
 import present from './modes/present.js';
 import annotate from './modes/annotate.js';
-import quiz, { vote } from './modes/quiz.js';
+import quiz, { quiz as quizState, vote } from './modes/quiz.js';
 import whiteboard from './modes/whiteboard.js';
 
 const modes = { present, annotate, quiz, whiteboard };
@@ -26,6 +26,7 @@ const pdfView = createPdfView();
 let importRequest = 0;
 let visibleSlide = null;
 let visibleLesson;
+let pendingBoardPreview;
 
 const ctx = {
   state, stage, lastWords: [],
@@ -55,6 +56,7 @@ function setMode(mode) {
   if (mode === state.mode) return `Already in ${modes[mode].label} mode.`;
   state.mode = mode;
   modes[mode].enter?.(state);
+  syncHeadTracking();
   emit('mode', { mode });
   render();
   return `${modes[mode].label} mode.`;
@@ -65,11 +67,21 @@ function commandContext() {
     ? `board:${state.board.id}` : `slide:${state.slide}` };
 }
 
+function renderStage() {
+  const action = strip.getSnapshot();
+  const preview = action.status === 'pending' && pendingBoardPreview?.commandId === action.commandId &&
+    action.pageId === commandContext().pageId ? pendingBoardPreview.figure : undefined;
+  if (state.mode === 'whiteboard' && whiteboard.refresh(stage, state, preview)) return;
+  whiteboard.unmount(stage);
+  stage.innerHTML = modes[state.mode].render(state, preview);
+  if (state.mode === 'whiteboard') whiteboard.mount(stage, state, preview, handle);
+  pdfView.mount(state, stage);
+}
+
 function render() {
   strip.setContext(commandContext());
   document.body.dataset.mode = state.mode;
-  stage.innerHTML = modes[state.mode].render(state);
-  pdfView.mount(state, stage);
+  renderStage();
   const slide = state.mode === 'whiteboard' ? null : state.slide;
   if (slide !== null && (slide !== visibleSlide || state.lesson !== visibleLesson)) {
     stage.querySelector?.('.slide')?.classList.add('slide-arriving');
@@ -81,6 +93,13 @@ function render() {
   document.getElementById('examples').textContent = 'Try: ' + examples(state.mode).slice(0, 4).map(e => `"${e}"`).join(', ');
   renderPageStrip(state, document.getElementById('pageStrip'));
 }
+
+strip.onLifecycle(action => {
+  if (pendingBoardPreview?.commandId !== action.commandId ||
+      !['cancelled', 'failed', 'committed'].includes(action.status)) return;
+  pendingBoardPreview = undefined;
+  if (action.status !== 'committed' && commandContext().pageId === action.pageId) renderStage();
+});
 
 function cancelCommand() {
   const cancelledMove = state.mode === 'annotate' && annotate.cancelMove();
@@ -148,18 +167,24 @@ function handle(text, source = 'typed', words = null, recognition = {}) {
       }
       const origin = commandContext();
       if (out.pageId != null && out.pageId !== origin.pageId) throw new Error('The edit belongs to another page.');
-      if (cmd.edits) strip.defer(out.label, () => {
-        const result = out.apply();
-        if (result !== false && !(result && typeof result.then === 'function')) render();
-        return result;
-      }, {
-        ...origin, targetId: out.targetId ?? null, source, validate: out.validate,
-        isCurrent: () => {
-          const current = commandContext();
-          return current.mode === origin.mode && current.pageId === origin.pageId;
-        },
-      });
-      else { out.apply(); render(); strip.show(out.label, 'Done'); }
+      if (cmd.edits) {
+        const accepted = strip.defer(out.label, () => {
+          const result = out.apply();
+          if (result !== false && !(result && typeof result.then === 'function')) render();
+          return result;
+        }, {
+          ...origin, targetId: out.targetId ?? null, source, validate: out.validate,
+          isCurrent: () => {
+            const current = commandContext();
+            return current.mode === origin.mode && current.pageId === origin.pageId;
+          },
+        });
+        if (accepted && out.preview) {
+          pendingBoardPreview = { commandId: strip.getSnapshot().commandId, figure: out.preview };
+          renderStage();
+        }
+        return accepted;
+      } else { out.apply(); render(); strip.show(out.label, 'Done'); }
       return;
     }
     strip.show(typeof out === 'string' ? out : `"${text}"`, 'Done');
@@ -186,9 +211,13 @@ on('tracking', event => {
   if (event.source === 'hands' && event.error) {
     strip.show('Hand tracking is unavailable. Arrow keys and P still work.', 'Hands');
   }
+  if (event.source === 'face' && state.mode === 'quiz') {
+    state.faceTracking = event.error ? 'unavailable' : event.ok ? 'ready' : 'searching';
+    renderStage();
+  }
 });
 on('head', e => {
-  if (!settings.head) return;
+  if (!e.simulated && !settings.head) return;
   if (strip.hasSuggestion()) return strip.answerSuggestion(e.name === 'nod');
   if (state.mode === 'quiz') vote(e.name === 'nod' ? 'yes' : 'no', ctx);
 });
@@ -197,6 +226,10 @@ function onSetting(key, value) {
   if (key === 'speech' && !value) speech.stop();
   if (key === 'hands' && !value) hands.stop();
   if (key === 'hands' && value && camera.active) hands.start(video);
+  if (key === 'head') {
+    syncHeadTracking();
+    if (state.mode === 'quiz') renderStage();
+  }
 }
 
 const pageStrip = document.getElementById('pageStrip');
@@ -266,10 +299,21 @@ const video = document.getElementById('camera');
 const cameraButton = document.getElementById('cameraBtn');
 const camera = createCamera(video, () => navigator.mediaDevices.getUserMedia({ video: true, audio: false }));
 
+function syncHeadTracking() {
+  if (state.mode === 'quiz' && settings.head && camera.active) {
+    state.faceTracking = 'loading';
+    head.start(video, () => quizState.collecting ? quizState.round : null);
+  } else {
+    head.stop();
+    state.faceTracking = settings.head ? 'off' : 'disabled';
+  }
+}
+
 function stopCamera() {
   hands.stop();
-  head.stop?.();
   try { gaze.cameraStopped?.(); } finally { camera.stop(); }
+  syncHeadTracking();
+  if (state.mode === 'quiz') renderStage();
   cameraButton.textContent = 'Turn camera on';
 }
 
@@ -284,7 +328,8 @@ cameraButton.onclick = async () => {
   try {
     if (!await camera.start()) return;
     if (settings.hands) hands.start(video);
-    if (settings.head) head.start(video);
+    syncHeadTracking();
+    if (state.mode === 'quiz') renderStage();
     cameraButton.textContent = 'Turn camera off';
     strip.show('Camera on.', 'Camera');
   } catch {
@@ -296,7 +341,7 @@ cameraButton.onclick = async () => {
 globalThis.addEventListener?.('pagehide', stopCamera);
 
 // Keyboard and mouse controls stay available with the camera off.
-hands.installKeyboard(); head.start(null); gaze.start();
+hands.installKeyboard(); head.installKeyboard(); gaze.start();
 render();
 strip.show('Type a command below, or press the mic button.', 'Ready');
 

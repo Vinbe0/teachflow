@@ -27,7 +27,7 @@ button,input{font:inherit}
 .side{padding:14px;border-left:1px solid var(--lav)}
 .side video{width:100%;border-radius:8px;transform:scaleX(-1)}
 .muted{color:var(--muted);font-size:13px}
-.slide,.board{border:1px solid var(--lav);border-radius:8px;padding:28px 34px;height:100%;min-height:320px}
+.slide{border:1px solid var(--lav);border-radius:8px;padding:28px 34px;height:100%;min-height:320px}
 .kicker{color:var(--indigo);font-weight:600;margin:0}
 .slide h1{font-size:40px;margin:8px 0 4px}
 .sub{color:var(--muted);margin:0 0 18px}
@@ -44,8 +44,52 @@ svg.mark-blue .supply,svg.mark-blue .demand{stroke:var(--blue)}svg.mark-red .sup
 .with-panel{display:grid;grid-template-columns:1fr 300px;gap:14px;height:100%}
 .quiz-panel{border:1px solid var(--hair);border-radius:8px;padding:18px;box-shadow:0 1px 4px #0000001f}
 .bar{height:10px;background:var(--lav);border-radius:6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--indigo)}.bar.no i{background:var(--red)}
-.board{background-image:linear-gradient(var(--lav) 1px,transparent 1px),linear-gradient(90deg,var(--lav) 1px,transparent 1px);background-size:20px 20px}
+body[data-mode="whiteboard"] .stage{padding:0}
+.board{height:100%;min-height:320px}
 .board svg{width:100%;height:auto}.shape{fill:#a5d8ff55;stroke:var(--indigo);stroke-width:4}.board path.shape{fill:none}.board text{font-size:18px}
+.board-graph{display:grid;grid-template-columns:clamp(140px,20%,215px) minmax(0,1fr);height:100%;min-height:320px;background:#fff}
+.board-equations{padding:18px 14px;background:#f8f7ff;border-right:1px solid var(--lav);overflow:auto}
+.board-equations .kicker{font-size:13px;margin-bottom:18px}
+.board-equations h2{font-size:14px;margin:0 0 10px;color:var(--text)}
+.board-equations-heading{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.board-equations-heading button{border:0;border-radius:4px;background:transparent;color:var(--indigo);cursor:pointer;min-width:28px;font-size:20px;line-height:1.15}
+.board-equations-heading button:hover{background:var(--sel)}
+.board-equations ul{list-style:none;margin:0;padding:0}
+.board-equations li{display:flex;gap:8px;align-items:baseline;padding:9px 2px;border-top:1px solid #e0dfff;overflow-wrap:anywhere}
+.equation-swatch{display:inline-block;flex:0 0 14px;height:3px;align-self:center;border-radius:2px}
+.board-equations small{margin-left:auto;font-size:11px;color:var(--muted)}
+.board-equations .board-add-equation{display:block;padding:0}
+.board-add-equation-button{display:flex;align-items:center;gap:8px;width:100%;padding:9px 2px;border:0;border-radius:4px;background:none;color:var(--indigo);text-align:left;cursor:pointer}
+.board-add-equation-button span{flex:0 0 14px;text-align:center;font-size:17px;line-height:1}
+.board-add-equation-button:hover{background:var(--sel)}
+#board-equation-form{display:flex;gap:4px;padding:2px 2px 9px}
+#board-equation-input{min-width:0;flex:1;padding:5px 6px;border:1px solid var(--hair);border-radius:4px}
+#board-equation-form .btn{padding:5px 8px;font-size:13px}
+.board-geometry-link{display:block;color:var(--indigo);font-size:13px;margin-top:16px}
+#board-geometry{overflow:auto;border-top:1px solid var(--lav)}
+.board-surface{position:relative;min-width:0;min-height:0;overflow:hidden}
+.board .board-plot{display:block;width:100%;height:100%;cursor:grab;touch-action:none;user-select:none}
+.board-plot:focus-visible{outline-offset:-2px}
+.board-plot.is-panning{cursor:grabbing}
+.board-plot .grid-minor{stroke:#f0eff7}
+.board-plot .grid-major{stroke:#dcdbea}
+.board-plot .axis{stroke:#82828f;stroke-width:1.5}
+.board-plot text{paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}
+.board-plot .graph-point{stroke:#fff;stroke-width:2}
+.board-zoom{position:absolute;top:12px;right:12px;display:flex;gap:4px}
+.board-zoom .btn{min-height:36px;padding:4px 10px;font-size:13px;box-shadow:0 1px 3px #1b1b1f16}
+.board-zoom .btn[aria-label]{min-width:36px;font-size:17px}
+.board-show-equations{position:absolute;bottom:12px;left:12px;font-size:13px}
+.board-point-readout{position:absolute;bottom:12px;right:12px;margin:0;max-width:calc(100% - 24px);padding:8px 12px;background:#fff;border:1px solid var(--sel);border-radius:8px;font-size:13px;overflow-wrap:anywhere;pointer-events:none}
+.visually-hidden{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media (max-width:700px){
+  .board-graph{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}
+  .board-equations{max-height:120px;border-right:0;border-bottom:1px solid var(--lav);padding:8px 12px}
+  .board-equations .kicker{margin-bottom:6px}
+  .board-equations h2{margin-bottom:4px}
+  .board-equations li{padding:5px 2px}
+}
+.board-graph.equations-hidden{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
 .strip{display:flex;align-items:center;gap:12px;padding:10px 18px;border-top:1px solid var(--lav);background:#fafafc}
 .strip-text{flex:1;position:relative}
 .chip{margin-left:10px;background:var(--sel);color:var(--indigo);border:1px solid var(--indigo);border-radius:8px;padding:2px 8px;font-size:12px}
