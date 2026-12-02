@@ -19,12 +19,11 @@ test('one mirrored swipe emits once while the hand returns into position', () =>
   const update = createHandGestureClassifier();
   assert.equal(update(hand(0.25), 0), null);
   assert.equal(update(hand(0.55), 120), 'swipe-left');
-  assert.equal(update(hand(0.25), 220), null);
+  assert.equal(update(hand(0.45), 220), null);
+  assert.equal(update(hand(0.35), 320), null);
   assert.equal(update(hand(0.25), 420), null);
-  assert.equal(update(hand(0.55), 570), null);
-  assert.equal(update(hand(0.55), 770), null);
-  assert.equal(update(hand(0.55), 920), null);
-  assert.equal(update(hand(0.25), 1000), 'swipe-right');
+  assert.equal(update(hand(0.25), 620), null);
+  assert.equal(update(hand(0.55), 750), 'swipe-left');
 });
 
 test('tracking loss and vertical motion cannot turn into a swipe', () => {
@@ -33,6 +32,56 @@ test('tracking loss and vertical motion cannot turn into a swipe', () => {
   assert.equal(update(null, 100), null);
   assert.equal(update(hand(0.65), 200), null);
   assert.equal(update(hand(0.35, 0.25), 340), null);
+});
+
+test('a short horizontal swipe can advance a slide without spanning the frame', () => {
+  const update = createHandGestureClassifier();
+  for (const [time, x] of [[0, 0.4], [100, 0.43], [200, 0.46], [300, 0.49]]) {
+    assert.equal(update(hand(x), time), null);
+  }
+  assert.equal(update(hand(0.52), 400), 'swipe-left');
+  assert.equal(update(hand(0.43), 500), null);
+});
+
+test('slow horizontal drift does not turn into a swipe', () => {
+  const update = createHandGestureClassifier();
+  for (let step = 0; step <= 20; step++) {
+    assert.equal(update(hand(0.4 + step * 0.01), step * 100), null);
+  }
+});
+
+test('a brief tracking dropout does not erase an in-progress swipe', () => {
+  const update = createHandGestureClassifier();
+  assert.equal(update(hand(0.4), 0), null);
+  assert.equal(update(hand(0.45), 90), null);
+  assert.equal(update(null, 150), null);
+  assert.equal(update(hand(0.52), 210), 'swipe-left');
+});
+
+test('a swipe can cross a short gap when the hand reappears along its path', () => {
+  const update = createHandGestureClassifier();
+  update(hand(0.59, 0.97), 0);
+  update(hand(0.58, 0.94), 67);
+  update(null, 133);
+  update(null, 200);
+  assert.equal(update(hand(0.29, 0.92), 267), 'swipe-right');
+});
+
+test('a large jump after dropout cannot count as a swipe', () => {
+  const update = createHandGestureClassifier();
+  update(hand(0.59), 0);
+  update(hand(0.58), 67);
+  update(null, 133);
+  assert.equal(update(hand(0.18), 267), null);
+});
+
+test('a second deliberate swipe works after a short pause', () => {
+  const update = createHandGestureClassifier();
+  update(hand(0.35), 0);
+  assert.equal(update(hand(0.5), 150), 'swipe-left');
+  assert.equal(update(hand(0.51), 270), null);
+  assert.equal(update(hand(0.51), 350), null);
+  assert.equal(update(hand(0.37), 480), 'swipe-right');
 });
 
 test('a stationary open palm emits after 600 ms and requires a release before repeating', () => {

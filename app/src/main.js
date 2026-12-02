@@ -12,6 +12,7 @@ import * as hands from './input/hands.js';
 import * as head from './input/head.js';
 import * as gaze from './input/gaze.js';
 import * as settingsUI from './ui/settings.js';
+import { installSwipeTest } from './ui/swipe-test.js';
 import { settings } from './ui/settings.js';
 import present from './modes/present.js';
 import annotate from './modes/annotate.js';
@@ -297,3 +298,25 @@ globalThis.addEventListener?.('pagehide', stopCamera);
 hands.installKeyboard(); head.start(null); gaze.start();
 render();
 strip.show('Type a command below, or press the mic button.', 'Ready');
+
+const reviewParams = globalThis.location && new URLSearchParams(location.search);
+if (reviewParams?.has('swipe-test')) {
+  installSwipeTest({
+    prepare() {
+      if (!camera.active || !settings.hands || state.lesson || !hands.resetGestureHistory()) return false;
+      setMode('present');
+      ctx.goToSlide(2);
+      return true;
+    },
+    observeFrames: hands.observeFrames,
+    readSlide: () => state.mode === 'present' && !state.lesson ? state.slide + 1 : null,
+  });
+} else if (reviewParams) {
+  const link = document.createElement('a');
+  link.href = '?swipe-test=1';
+  link.target = '_blank';
+  link.rel = 'noopener';
+  link.className = 'btn';
+  link.textContent = 'Swipe test';
+  cameraButton.after(link);
+}

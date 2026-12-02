@@ -33,6 +33,14 @@ In Chrome, turn on the camera to use hand gestures or calibrate gaze. The first 
 | Gaze | Mouse pointer |
 | Speech | Type in the command field, or press Mic in Chrome |
 
+### Webcam swipes
+
+In Present or Annotate, turn on the camera and raise your hand until your wrist and fingers are visible in the preview. Swipe horizontally. A left swipe advances one slide and a right swipe goes back one slide.
+
+TeachFlow uses wrist movement to recognize a swipe. If your hand is low or partly out of frame, MediaPipe can lose track of it and the slide may stay put. Raising the hand restored swipe detection during the webcam test. For live framing feedback, open **Swipe test** next to the camera button.
+
+**Possible extension.** A finger-only swipe could use the index fingertip's sideways movement relative to the palm while the wrist stays still. This is a proposal. It still depends on the tracker seeing enough of the hand to locate the fingertip and palm, so fingertips alone at the edge of the frame would be unreliable.
+
 ## How the code is split
 
 Inputs never call modes directly. Every recogniser writes events into a shared log (`src/core/events.js`), and the app reacts to those events. That way four people can work in parallel without touching each other's files.

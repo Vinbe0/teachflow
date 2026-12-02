@@ -3,7 +3,7 @@
 import { emit } from '../core/events.js';
 import { createHandGestureClassifier } from './hand-gestures.js';
 
-const FRAME_INTERVAL_MS = 50;
+const FRAME_INTERVAL_MS = 33;
 const KEY_GESTURES = new Map([
   ['ArrowRight', 'swipe-left'],
   ['ArrowLeft', 'swipe-right'],
@@ -12,6 +12,18 @@ const KEY_GESTURES = new Map([
 
 let keyboardOn = false;
 let session = null;
+let frameObserver;
+
+export function observeFrames(observer) {
+  frameObserver = observer;
+}
+
+export function resetGestureHistory() {
+  if (!session) return false;
+  session.classify = createHandGestureClassifier();
+  session.ignoreBefore = performance.now();
+  return true;
+}
 
 export function installKeyboard() {
   if (keyboardOn) return;
@@ -37,14 +49,13 @@ export function start(video) {
   installKeyboard();
   if (!video || session?.video === video) return;
   stop();
-  const current = { video };
+  const current = { video, classify: createHandGestureClassifier(), ignoreBefore: -Infinity };
   session = current;
   track(current);
 }
 
 function track(current) {
   const { video } = current;
-  const classify = createHandGestureClassifier();
   let lastVideoTime = -1;
   let lastFrame = -Infinity;
   let capture;
@@ -65,8 +76,12 @@ function track(current) {
         const tracking = Boolean(data.points);
         if (current.tracking !== tracking) emit('tracking', { source: 'hands', ok: tracking });
         current.tracking = tracking;
-        const name = classify(data.points, data.timestamp, data.shape);
-        if (name) emit('gesture', { name });
+        if (data.timestamp >= current.ignoreBefore) {
+          const name = current.classify(data.points, data.timestamp, data.shape);
+          if (name) emit('gesture', { name });
+          frameObserver?.({ timestamp: data.timestamp, points: data.points ?? null,
+            shape: data.shape ?? null, gesture: name, settling: current.classify.isSettling() });
+        }
       }
       // A frame is scheduled only when the worker is ready for another one.
       if (session === current) current.frame = requestAnimationFrame(processFrame);

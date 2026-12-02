@@ -1,8 +1,10 @@
-const SWIPE_DISTANCE = 0.25;
-const SWIPE_WINDOW_MS = 400;
-const SWIPE_REARM_MS = 350;
+const SWIPE_DISTANCE = 0.115;
+const SWIPE_WINDOW_MS = 500;
+const SWIPE_REARM_MS = 180;
 const PALM_HOLD_MS = 600;
 const MAX_FRAME_GAP_MS = 250;
+const SWIPE_DROPOUT_MS = 225;
+const SWIPE_REACQUIRE_DISTANCE = 0.30;
 const STATIONARY_DISTANCE = 0.05;
 
 function straight(points, first, joint, last) {
@@ -32,19 +34,32 @@ export function createHandGestureClassifier({ mirrored = true } = {}) {
   let palmLatched = false;
   let settle = null;
   let lastFrame = -Infinity;
+  let lastWrist;
+  let missedFrame = false;
 
-  return function update(points, time, shape = points) {
-    if (time - lastFrame > MAX_FRAME_GAP_MS || !points) {
+  function update(points, time, shape = points) {
+    const elapsed = time - lastFrame;
+    if (elapsed > MAX_FRAME_GAP_MS) {
       samples = [];
       palm = null;
       settle = null;
       // Brief detection gaps do not count as releasing a held palm.
-      if (time - lastFrame > PALM_HOLD_MS) palmLatched = false;
+      if (elapsed > PALM_HOLD_MS) palmLatched = false;
     }
-    if (!points) return null;
-    lastFrame = time;
+    if (!points) {
+      missedFrame = true;
+      palm = null;
+      return null;
+    }
 
     const wrist = points[0];
+    // Keep a swipe in progress only when the same motion plausibly resumes.
+    if (missedFrame && (elapsed > SWIPE_DROPOUT_MS || samples.length < 2 ||
+        wristDistance(wrist, lastWrist) > SWIPE_REACQUIRE_DISTANCE)) samples = [];
+    missedFrame = false;
+    lastFrame = time;
+    lastWrist = wrist;
+
     if (!openHand(shape)) {
       palm = null;
       palmLatched = false;
@@ -75,5 +90,7 @@ export function createHandGestureClassifier({ mirrored = true } = {}) {
     }
     samples.push({ wrist, time });
     return null;
-  };
+  }
+  update.isSettling = () => settle !== null;
+  return update;
 }

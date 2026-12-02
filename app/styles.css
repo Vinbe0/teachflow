@@ -3,6 +3,11 @@
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;height:100vh;display:grid;grid-template-rows:auto 1fr auto;background:#fff}
+body.with-swipe-test{grid-template-rows:auto auto minmax(0,1fr) auto}
+.swipe-test{padding:10px 18px;background:#fafafc;border-bottom:1px solid var(--lav)}
+.swipe-test p{margin:4px 0 8px}
+.swipe-test-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.swipe-test .btn:disabled{opacity:.55;cursor:default}
 button,input{font:inherit}
 .btn{background:#fff;color:var(--text);border:1px solid var(--hair);border-radius:8px;padding:7px 12px;cursor:pointer}
 .btn:hover{background:var(--lav)}
