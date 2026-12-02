@@ -41,7 +41,7 @@ for (const source of ['typed', 'speech']) {
       if (source === 'typed') app.type(transcript); else app.say(transcript);
       assert.equal(app.strip.hasPending(), true);
       assert.equal(app.strip.hasSuggestion(), false);
-      app.clock.advance(1499); assert.equal(app.board.shapes.length, 0);
+      app.clock.advance(4999); assert.equal(app.board.shapes.length, 0);
       app.clock.advance(1); assertCircle(app, radius);
       app.clock.advance(5000); assertCircle(app, radius); // exactly once
     });
@@ -60,7 +60,7 @@ test('low-confidence radios command requires confirmation before the cancellatio
   assert.equal(record.textSimilarity, null);
   app.clock.advance(5000); assert.equal(app.board.shapes.length, 0);
   app.say('YES!'); assert.equal(app.strip.hasPending(), true);
-  app.clock.advance(1499); assert.equal(app.board.shapes.length, 0);
+  app.clock.advance(4999); assert.equal(app.board.shapes.length, 0);
   app.clock.advance(1); assertCircle(app, 2);
 });
 
@@ -79,7 +79,7 @@ test('no and cancel dismiss the alias suggestion without later execution', async
 test('confirmed alias command remains cancellable before commitment', async () => {
   const app = await speaker(); app.say('draw a circle with radios two', .2); app.say('yes');
   assert.equal(app.strip.hasPending(), true);
-  app.clock.advance(1499); app.say('cancel', 0); app.clock.advance(5000);
+  app.clock.advance(4999); app.say('cancel', 0); app.clock.advance(5000);
   assert.equal(app.strip.getSnapshot().status, 'cancelled');
   assert.equal(app.board.shapes.length, 0); assert.equal(app.board.history.length, 0);
 });

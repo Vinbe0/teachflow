@@ -17,7 +17,7 @@ test('low-confidence Annotate confirmation retains original pointing-word timing
   a.rec.result([result('circle this', 0.2)]);
   assert.equal(a.ns('core/strip.js').hasSuggestion(), true);
   a.lookAt(1); a.ids.suggestYes.onclick();
-  a.clock.advance(1500);
+  a.clock.advance(5000);
   assert.equal(a.state.annotations.length, 1);
   assert.equal(a.state.annotations[0].target, 'point-0');
 });
@@ -28,7 +28,7 @@ test('confirmed speech annotations retain Phase 1 cancellation and pending-edit 
   a.rec.result([result('circle this', 0.2), result('make this blue', 0.2)], 1);
   assert.equal(a.ns('core/strip.js').hasSuggestion(), false);
   a.rec.result([result('circle this', 0.2), result('make this blue', 0.2), result('cancel', 0)], 2);
-  a.clock.advance(1500);
+  a.clock.advance(5000);
   assert.equal(a.state.annotations.length, 0);
   assert.equal(a.ns('core/strip.js').getSnapshot().status, 'cancelled');
 });

@@ -58,11 +58,11 @@ for (const value of [0.65, 0.99, undefined, null, NaN, Infinity, -1, 2, '0.1']) 
     entry[0].confidence = value; // explicitly retain missing/invalid values in the API double
     a.rec.result([entry]);
     assert.equal(a.ns('core/strip.js').hasPending(), true);
-    a.clock.advance(1500); assert.equal(a.board.shapes.length, 1);
+    a.clock.advance(5000); assert.equal(a.board.shapes.length, 1);
   });
 }
 
-test('low-confidence exact edit needs explicit confirmation before its unchanged 1500 ms window', async () => {
+test('low-confidence exact edit needs explicit confirmation before its unchanged 5000 ms window', async () => {
   const a = await speaker();
   a.say('draw a right triangle with sides three four five.', 0.2);
   const strip = a.ns('core/strip.js');
@@ -77,7 +77,7 @@ test('low-confidence exact edit needs explicit confirmation before its unchanged
   a.clock.advance(5000); assert.equal(a.board.shapes.length, 0);
   a.say('YES!', 0.95);
   assert.equal(strip.hasPending(), true);
-  a.clock.advance(1499); assert.equal(a.board.shapes.length, 0);
+  a.clock.advance(4999); assert.equal(a.board.shapes.length, 0);
   a.clock.advance(1); assert.equal(a.board.shapes.length, 1);
   a.clock.advance(5000); assert.equal(a.board.shapes.length, 1);
 });
@@ -93,7 +93,7 @@ test('zero confidence is low; a low-confidence yes/no cannot accept or replace a
   assert.equal(strip.getTelemetry().filter(e => e.event === 'suggestion-shown').length, 1);
   a.ids.suggestYes.onclick();
   assert.equal(strip.hasPending(), true);
-  a.clock.advance(1500); assert.equal(a.board.shapes.length, 1);
+  a.clock.advance(5000); assert.equal(a.board.shapes.length, 1);
 });
 
 test('no and cancel dismiss low-confidence commands, with no later execution', async () => {
@@ -113,7 +113,7 @@ test('text-similarity suggestions remain distinct from ASR confidence and typed 
   assert.equal(shown.reason, 'text-similarity');
   assert.equal(shown.recognitionConfidence, null);
   assert.ok(shown.textSimilarity > 0 && shown.textSimilarity < 1);
-  a.type('yes.'); a.clock.advance(1500);
+  a.type('yes.'); a.clock.advance(5000);
   assert.equal(a.board.shapes.length, 1);
 });
 
@@ -158,13 +158,13 @@ test('pending actions resist low-confidence second edits, interims and recogniti
   a.rec.error('network');
   assert.equal(a.ids.heard.textContent, feedback);
   assert.equal(strip.getSnapshot().commandId, id);
-  a.clock.advance(1500); assert.equal(a.board.shapes.length, 1);
+  a.clock.advance(5000); assert.equal(a.board.shapes.length, 1);
 });
 
 test('speech cancellation after confirmation prevents pending execution even at the timer boundary', async () => {
   const a = await speaker();
   a.say('graph y equals x squared', 0.3); a.type('yes');
-  a.clock.advance(1499); a.say('CANCEL!', 0);
+  a.clock.advance(4999); a.say('CANCEL!', 0);
   a.clock.advance(10000); assert.equal(a.board.shapes.length, 0);
   assert.equal(a.ns('core/strip.js').getSnapshot().status, 'cancelled');
 });
@@ -172,11 +172,11 @@ test('speech cancellation after confirmation prevents pending execution even at 
 test('spoken numbers and compact graph math execute existing shapes; unsupported expressions do not draw', async () => {
   const a = await speaker();
   a.say('draw a right triangle with sides three and four and five');
-  a.clock.advance(1500); assert.equal(a.board.shapes[0].kind, 'triangle');
-  a.type('graph y=x^2'); a.clock.advance(1500);
+  a.clock.advance(5000); assert.equal(a.board.shapes[0].kind, 'triangle');
+  a.type('graph y=x^2'); a.clock.advance(5000);
   assert.equal(a.board.shapes[1].kind, 'parabola');
   a.type('graph y = -2.5*x^2 + .5');
-  a.clock.advance(1500); assert.equal(a.board.shapes.length, 3); // Phase 3 now supports coefficients
+  a.clock.advance(5000); assert.equal(a.board.shapes.length, 3); // Phase 3 now supports coefficients
   a.type('graph y = x^3');
   a.clock.advance(5000); assert.equal(a.board.shapes.length, 3);
 });
@@ -205,7 +205,7 @@ test('mic toggling and speech setting shutdown preserve typed and keyboard simul
   assert.equal(newer.aborts, 1); newer.end();
   a.type('start listening'); assert.equal(a.ids.chip.textContent, 'Disabled');
   a.type('graph y equals x squared'); a.key('p');
-  a.clock.advance(1500); assert.equal(a.board.shapes.length, 0);
+  a.clock.advance(5000); assert.equal(a.board.shapes.length, 0);
 });
 
 test('confirmed commands retain original word times for later gaze integration', async () => {

@@ -9,7 +9,7 @@ async function setup(options) {
   const app = await createApp(options);
   app.type('whiteboard mode');
   return { ...app, state: app.state, nav: app.ns('core/page-navigation.js'), strip: app.ns('core/strip.js'),
-    commit(text) { app.type(text); app.clock.advance(1500); },
+    commit(text) { app.type(text); app.clock.advance(5000); },
   };
 }
 function sibling(a, id, after) {
@@ -158,10 +158,10 @@ test('same-mode navigation reopens a legacy populated board through the existing
 });
 
 for (const command of ['draw a rectangle 4 by 3', 'make it red', 'zoom out', 'undo', 'label the hypotenuse']) {
-  test(`page navigation cancels ${command} at 1499 ms with no late or return-trip mutation`, async () => {
+  test(`page navigation cancels ${command} at 4999 ms with no late or return-trip mutation`, async () => {
     const a = await setup(); a.commit('draw a right triangle with sides 3 4 5');
     const first = a.state.board, second = sibling(a, 2, 0), before = serialise(a.state.boards);
-    a.type(command); const identity = a.strip.getSnapshot(); a.clock.advance(1499);
+    a.type(command); const identity = a.strip.getSnapshot(); a.clock.advance(4999);
     a.type('go to board page 2');
     assert.equal(a.strip.getSnapshot().status, 'cancelled'); assert.equal(a.strip.getSnapshot().commandId, identity.commandId);
     assert.match(a.ids.heard.textContent, /Pending edit cancelled/);
@@ -182,7 +182,7 @@ test('selecting the current board is a no-op and does not cancel or reset the pe
   const a = await setup(); a.type('draw a circle with radius 2'); const id = a.strip.getSnapshot().commandId;
   a.clock.advance(1000); a.clickPage('board:1'); a.type('go to board page');
   assert.equal(a.strip.getSnapshot().commandId, id); assert.equal(a.strip.hasPending(), true);
-  a.clock.advance(499); assert.equal(a.state.board.shapes.length, 0);
+  a.clock.advance(3999); assert.equal(a.state.board.shapes.length, 0);
   a.clock.advance(1); assert.equal(a.state.board.shapes.length, 1);
   a.clock.advance(5000); assert.equal(a.state.board.shapes.length, 1);
 });
@@ -190,7 +190,7 @@ test('selecting the current board is a no-op and does not cancel or reset the pe
 test('invalid page selection preserves an existing pending edit and its original target', async () => {
   const a = await setup(); a.type('draw a circle with radius 2'); const id = a.strip.getSnapshot().commandId;
   a.type('go to board page 99'); assert.equal(a.strip.getSnapshot().commandId, id);
-  assert.equal(a.strip.hasPending(), true); a.clock.advance(1500);
+  assert.equal(a.strip.hasPending(), true); a.clock.advance(5000);
   assert.equal(a.state.board.shapes.length, 1);
 });
 
@@ -215,7 +215,7 @@ test('low-confidence board navigation awaits normalized confirmation and does no
 test('second pending edit remains rejected after a same-page navigation no-op', async () => {
   const a = await setup(); a.type('draw a circle with radius 2'); const id = a.strip.getSnapshot().commandId;
   a.clickPage('board:1'); a.type('draw a rectangle 4 by 3');
-  assert.equal(a.strip.getSnapshot().commandId, id); a.clock.advance(1500);
+  assert.equal(a.strip.getSnapshot().commandId, id); a.clock.advance(5000);
   assert.equal(a.state.board.shapes.length, 1); assert.equal(a.state.board.shapes[0].kind, 'circle');
 });
 

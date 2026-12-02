@@ -44,7 +44,7 @@ test('actual recovery UI exports a correlated simulation trace and matching visi
   await ui.evaluate();
   ids.trialForm.onsubmit({ preventDefault() {} });
   ids.objectA.onclick(); ids.replay.onclick(); clock.advance(250); ids.cancel.onclick();
-  clock.advance(400); ids.objectB.onclick(); ids.replay.onclick(); clock.advance(1500);
+  clock.advance(400); ids.objectB.onclick(); ids.replay.onclick(); clock.advance(5000);
   assert.equal(ids.objectA.classList.contains('circled'), false);
   assert.equal(ids.objectB.classList.contains('circled'), true);
   ids.download.onclick();
@@ -54,7 +54,7 @@ test('actual recovery UI exports a correlated simulation trace and matching visi
   assert.equal(record.schemaVersion, 1); assert.equal(record.clock, 'performance.now()');
   assert.equal(row.runKind, 'simulation'); assert.equal(row.inputModality, 'simulated-speech');
   assert.equal(row.outcome, 'success'); assert.equal(row.wrongTargetId, 'object-a'); assert.equal(row.intendedTargetId, 'object-b');
-  assert.equal(row.cancellationMs, 250); assert.equal(row.reselectionMs, 400); assert.equal(row.totalRecoveryMs, 2150);
+  assert.equal(row.cancellationMs, 250); assert.equal(row.reselectionMs, 400); assert.equal(row.totalRecoveryMs, 5650);
   const wrong = record.events.find(e => e.event === 'cancelled' && e.commandId === row.wrongCommandId);
   const corrected = record.events.find(e => e.event === 'committed' && e.commandId === row.correctedCommandId);
   assert.equal(wrong.targetId, 'object-a'); assert.equal(corrected.targetId, 'object-b');

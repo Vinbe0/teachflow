@@ -12,18 +12,6 @@ const KEY_GESTURES = new Map([
 
 let keyboardOn = false;
 let session = null;
-let frameObserver;
-
-export function observeFrames(observer) {
-  frameObserver = observer;
-}
-
-export function resetGestureHistory() {
-  if (!session) return false;
-  session.classify = createHandGestureClassifier();
-  session.ignoreBefore = performance.now();
-  return true;
-}
 
 export function installKeyboard() {
   if (keyboardOn) return;
@@ -49,13 +37,14 @@ export function start(video) {
   installKeyboard();
   if (!video || session?.video === video) return;
   stop();
-  const current = { video, classify: createHandGestureClassifier(), ignoreBefore: -Infinity };
+  const current = { video };
   session = current;
   track(current);
 }
 
 function track(current) {
   const { video } = current;
+  const classify = createHandGestureClassifier();
   let lastVideoTime = -1;
   let lastFrame = -Infinity;
   let capture;
@@ -76,12 +65,8 @@ function track(current) {
         const tracking = Boolean(data.points);
         if (current.tracking !== tracking) emit('tracking', { source: 'hands', ok: tracking });
         current.tracking = tracking;
-        if (data.timestamp >= current.ignoreBefore) {
-          const name = current.classify(data.points, data.timestamp, data.shape);
-          if (name) emit('gesture', { name });
-          frameObserver?.({ timestamp: data.timestamp, points: data.points ?? null,
-            shape: data.shape ?? null, gesture: name, settling: current.classify.isSettling() });
-        }
+        const name = classify(data.points, data.timestamp, data.shape);
+        if (name) emit('gesture', { name });
       }
       // A frame is scheduled only when the worker is ready for another one.
       if (session === current) current.frame = requestAnimationFrame(processFrame);

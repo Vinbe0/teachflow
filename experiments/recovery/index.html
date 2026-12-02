@@ -5,7 +5,7 @@
 <body>
 <header><strong>TeachFlow</strong><span>Controlled wrong-object recovery</span><span class="badge">Isolated simulation</span></header>
 <main>
-  <p class="notice">Transcript replay and target choices are simulated. This fixture uses TeachFlow’s real 1.5-second command lifecycle. It does not load Annotate or a real gaze tracker.</p>
+  <p class="notice">Transcript replay and target choices are simulated. This fixture uses TeachFlow’s command lifecycle with a five-second cancel window.</p>
   <form id="trialForm" class="trial-controls">
     <label>Anonymous participant ID <input id="participant" value="DEMO" maxlength="32" pattern="[A-Za-z0-9_-]+" required></label>
     <label>Trial <input id="trialNumber" type="number" value="1" min="1" step="1" required></label>

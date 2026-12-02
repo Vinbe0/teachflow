@@ -37,7 +37,7 @@ export function createHandGestureClassifier({ mirrored = true } = {}) {
   let lastWrist;
   let missedFrame = false;
 
-  function update(points, time, shape = points) {
+  return function update(points, time, shape = points) {
     const elapsed = time - lastFrame;
     if (elapsed > MAX_FRAME_GAP_MS) {
       samples = [];
@@ -90,7 +90,5 @@ export function createHandGestureClassifier({ mirrored = true } = {}) {
     }
     samples.push({ wrist, time });
     return null;
-  }
-  update.isSettling = () => settle !== null;
-  return update;
+  };
 }

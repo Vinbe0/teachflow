@@ -43,7 +43,7 @@ for (const source of ['typed', 'speech']) {
       app.send(`Draw a rectangle ${dimensions}.`);
       assert.equal(app.strip.hasPending(), true);
       assert.equal(app.strip.hasSuggestion(), false);
-      app.clock.advance(1499); assert.equal(app.board.shapes.length, 0);
+      app.clock.advance(4999); assert.equal(app.board.shapes.length, 0);
       app.clock.advance(1); assertRectangle(app, 4, 3);
       app.clock.advance(5000); assertRectangle(app, 4, 3); // exactly once
       assert.equal(app.strip.getSnapshot().status, 'committed');
@@ -59,7 +59,7 @@ for (const [dimensions, width, height] of [
 ]) {
   test(`recognized decimal/boundary rectangle: ${dimensions}`, async () => {
     const app = await setup(); app.send(`Draw a rectangle ${dimensions}.`);
-    app.clock.advance(1500); assertRectangle(app, width, height);
+    app.clock.advance(5000); assertRectangle(app, width, height);
   });
 }
 
@@ -67,7 +67,7 @@ test('all rectangle separators retain size limits, signs and aspect-ratio valida
   for (const separator of [' by ', ' x ', 'x', ' × ', ' times ']) {
     for (const [width, height] of [['0', '3'], ['-4', '3'], ['4', '-3'], ['.001', '3'], ['1001', '3'], ['1000', '.01']]) {
       const app = await setup();
-      app.send('draw a circle with radius 2'); app.clock.advance(1500);
+      app.send('draw a circle with radius 2'); app.clock.advance(5000);
       const before = JSON.stringify(app.board);
       app.send(`draw a rectangle ${width}${separator}${height}`);
       assert.equal(app.strip.hasPending(), false);
@@ -93,14 +93,14 @@ test('recognized rectangle variants preserve confidence confirmation, cancellati
   assert.equal(app.strip.hasSuggestion(), true);
   assert.equal(app.strip.hasPending(), false);
   app.send('YES!'); assert.equal(app.strip.hasPending(), true);
-  app.clock.advance(1499); app.send('Cancel!', 0);
+  app.clock.advance(4999); app.send('Cancel!', 0);
   app.clock.advance(5000);
   assert.equal(app.board.shapes.length, 0); assert.equal(app.board.history.length, 0);
   app.send('Draw a rectangle 4x3');
   const pending = app.strip.getSnapshot().commandId;
   app.send('Draw a rectangle 8 times 6');
   assert.equal(app.strip.getSnapshot().commandId, pending);
-  app.clock.advance(1500); assertRectangle(app, 4, 3);
+  app.clock.advance(5000); assertRectangle(app, 4, 3);
 });
 
 test('realistic recognized circle, triangle, line and polygon numbers keep their existing meaning', async () => {
@@ -111,7 +111,7 @@ test('realistic recognized circle, triangle, line and polygon numbers keep their
     ['Draw a line with length two point five.', { type: 'segment', length: 2.5 }],
     ['Draw a regular polygon with five sides of length point five.', { type: 'regular-polygon', sides: 5, side: .5 }],
   ]) {
-    app.send(command); app.clock.advance(1500);
+    app.send(command); app.clock.advance(5000);
     assert.deepEqual(JSON.parse(JSON.stringify(app.board.shapes.at(-1).geometry)), expected);
   }
 });
@@ -123,7 +123,7 @@ for (const [command, expected] of [
   ['Graph y equals negative zero point five times x squared plus point two five.', [-.5, 0, .25]],
 ]) {
   test(`recognized graph multiplication preserves x and coefficients: ${command}`, async () => {
-    const app = await setup(); app.send(command); app.clock.advance(1500);
+    const app = await setup(); app.send(command); app.clock.advance(5000);
     assert.equal(app.board.shapes.length, 1);
     const { a, b, c } = app.board.shapes[0].geometry;
     assert.deepEqual([a, b, c], expected);

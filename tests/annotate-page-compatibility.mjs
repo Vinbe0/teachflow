@@ -15,9 +15,9 @@ for (const page of ['slide:2', 'board:1']) {
 }
 
 test('pinned lesson pages preserve board ordering and branch annotations across board round trips', async () => {
-  const a = await createAnnotateApp(); a.lookAt(0); a.type('circle this'); a.clock.advance(1500);
+  const a = await createAnnotateApp(); a.lookAt(0); a.type('circle this'); a.clock.advance(5000);
   const before = JSON.stringify(a.state.annotations);
-  a.type('go to board page'); a.type('draw a circle with radius 2'); a.clock.advance(1500);
+  a.type('go to board page'); a.type('draw a circle with radius 2'); a.clock.advance(5000);
   const board = a.state.board;
   a.type('back to slides'); a.type('annotate mode');
   assert.equal(JSON.stringify(a.state.annotations), before);

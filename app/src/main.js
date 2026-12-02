@@ -12,7 +12,6 @@ import * as hands from './input/hands.js';
 import * as head from './input/head.js';
 import * as gaze from './input/gaze.js';
 import * as settingsUI from './ui/settings.js';
-import { installSwipeTest } from './ui/swipe-test.js';
 import { settings } from './ui/settings.js';
 import present from './modes/present.js';
 import annotate from './modes/annotate.js';
@@ -177,6 +176,8 @@ on('speech:final', e => settings.speech && handle(e.text, 'speech', e.words, { c
 on('gesture', e => {
   if (!settings.hands) return;
   if (e.name === 'open-palm') return handle('cancel', 'gesture');
+  // Raising a hand to cancel can look like a swipe before the palm hold completes.
+  if (!e.simulated && strip.hasPending()) return;
   if (!['present', 'annotate'].includes(state.mode)) return;
   if (e.name === 'swipe-left') handle('next slide', 'gesture');
   if (e.name === 'swipe-right') handle('go back', 'gesture');
@@ -299,24 +300,8 @@ hands.installKeyboard(); head.start(null); gaze.start();
 render();
 strip.show('Type a command below, or press the mic button.', 'Ready');
 
-const reviewParams = globalThis.location && new URLSearchParams(location.search);
-if (reviewParams?.has('swipe-test')) {
-  installSwipeTest({
-    prepare() {
-      if (!camera.active || !settings.hands || state.lesson || !hands.resetGestureHistory()) return false;
-      setMode('present');
-      ctx.goToSlide(2);
-      return true;
-    },
-    observeFrames: hands.observeFrames,
-    readSlide: () => state.mode === 'present' && !state.lesson ? state.slide + 1 : null,
-  });
-} else if (reviewParams) {
-  const link = document.createElement('a');
-  link.href = '?swipe-test=1';
-  link.target = '_blank';
-  link.rel = 'noopener';
-  link.className = 'btn';
-  link.textContent = 'Swipe test';
-  cameraButton.after(link);
+if (globalThis.location) {
+  const reviewMode = { cancel: 'annotate', gaze: 'annotate', board: 'whiteboard' };
+  const review = new URLSearchParams(location.search).get('review');
+  if (Object.hasOwn(reviewMode, review)) setMode(reviewMode[review]);
 }

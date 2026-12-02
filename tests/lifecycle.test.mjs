@@ -10,13 +10,13 @@ function setup() {
   return { clock, controller, states };
 }
 
-test('successful action keeps the 1500 ms window and executes exactly once', () => {
+test('successful action keeps the 5000 ms window and executes exactly once', () => {
   const { clock, controller, states } = setup();
   let count = 0;
-  assert.equal(CANCEL_MS, 1500);
+  assert.equal(CANCEL_MS, 5000);
   assert.equal(controller.getSnapshot().status, 'idle');
   controller.defer('Draw', () => count++);
-  clock.advance(1499);
+  clock.advance(4999);
   assert.equal(count, 0);
   clock.advance(1);
   clock.advance(10000);
@@ -25,11 +25,11 @@ test('successful action keeps the 1500 ms window and executes exactly once', () 
   assert.deepEqual(states, ['pending', 'committing', 'committed']);
 });
 
-test('cancellation at 1499 ms invalidates even an already queued callback', () => {
+test('cancellation at 4999 ms invalidates even an already queued callback', () => {
   const { clock, controller } = setup();
   let count = 0;
   controller.defer('Draw', () => count++);
-  clock.advance(1499);
+  clock.advance(4999);
   assert.equal(controller.cancel(), true);
   assert.equal(controller.cancel(), false);
   clock.callbacks[0]();
@@ -47,7 +47,7 @@ test('a second action neither replaces nor commits the first or resets its deadl
   assert.equal(controller.defer('B', () => applied.push('B')), false);
   assert.equal(controller.getSnapshot().commandId, identity);
   assert.deepEqual(applied, []);
-  clock.advance(500);
+  clock.advance(4000);
   assert.deepEqual(applied, ['A']);
   assert.equal(controller.getTelemetry().filter(e => e.event === 'rejected').length, 1);
 });
@@ -59,7 +59,7 @@ test('changing page then returning still cancels the old action', () => {
   controller.defer('Circle', () => count++);
   controller.setContext({ mode: 'annotate', pageId: 'slide:2' });
   controller.setContext({ mode: 'annotate', pageId: 'slide:1' });
-  clock.advance(1500);
+  clock.advance(5000);
   assert.equal(count, 0);
   assert.equal(controller.getSnapshot().reason, 'context-changed');
 });
@@ -71,7 +71,7 @@ test('same-context renders do not reset or cancel a pending action', () => {
   controller.defer('Draw', () => count++);
   clock.advance(1000);
   assert.equal(controller.setContext({ mode: 'whiteboard', pageId: 'board:7' }), false);
-  clock.advance(500);
+  clock.advance(4000);
   assert.equal(count, 1);
 });
 
@@ -80,7 +80,7 @@ test('a late context guard prevents mutation without a context event', () => {
   let active = true, count = 0;
   controller.defer('Draw', () => count++, { isCurrent: () => active });
   active = false;
-  clock.advance(1500);
+  clock.advance(5000);
   assert.equal(count, 0);
   assert.equal(controller.getSnapshot().status, 'cancelled');
 });
@@ -91,7 +91,7 @@ test('invalid actions and failed validation never run', () => {
   assert.equal(controller.getSnapshot().status, 'failed');
   let count = 0;
   controller.defer('Invalid target', () => count++, { validate: () => false });
-  clock.advance(1500);
+  clock.advance(5000);
   assert.equal(count, 0);
   assert.equal(controller.getSnapshot().status, 'failed');
 });
@@ -100,11 +100,11 @@ test('throwing callbacks fail once and do not block the next action', () => {
   const { clock, controller } = setup();
   let count = 0;
   controller.defer('Broken', () => { throw new Error('Object removed'); });
-  clock.advance(1500);
+  clock.advance(5000);
   assert.equal(controller.getSnapshot().status, 'failed');
   assert.match(controller.getSnapshot().reason, /Object removed/);
   controller.defer('Retry', () => count++);
-  clock.advance(1500);
+  clock.advance(5000);
   assert.equal(count, 1);
 });
 
@@ -140,7 +140,7 @@ test('malformed options and declared async actions fail before invocation', () =
   let count = 0;
   assert.equal(controller.defer('Bad options', () => count++, null), false);
   assert.equal(controller.defer('Async edit', async () => count++), false);
-  clock.advance(1500);
+  clock.advance(5000);
   assert.equal(count, 0);
   assert.equal(controller.getSnapshot().status, 'failed');
 });
@@ -149,7 +149,7 @@ test('throwing validation prevents mutation and records failure', () => {
   const { clock, controller } = setup();
   let count = 0;
   controller.defer('Draw', () => count++, { validate: () => { throw new Error('Missing target'); } });
-  clock.advance(1500);
+  clock.advance(5000);
   assert.equal(count, 0);
   assert.equal(controller.getSnapshot().status, 'failed');
   assert.match(controller.getSnapshot().reason, /Missing target/);
@@ -159,7 +159,7 @@ test('cancellation during validation is terminal and does not execute the action
   const { clock, controller } = setup();
   let count = 0;
   controller.defer('Draw', () => count++, { validate: () => { controller.cancel(); return false; } });
-  clock.advance(1500);
+  clock.advance(5000);
   assert.equal(count, 0);
   assert.equal(controller.getSnapshot().status, 'cancelled');
 });
@@ -172,7 +172,7 @@ test('an old cancelled callback cannot execute a newer pending action', () => {
   controller.defer('B', () => applied.push('B'));
   clock.callbacks[0]();
   assert.deepEqual(applied, []);
-  clock.advance(1500);
+  clock.advance(5000);
   assert.deepEqual(applied, ['B']);
 });
 
@@ -184,7 +184,7 @@ test('an unrelated failure cannot erase a pending command', () => {
   controller.fail('Unrelated action', 'Invalid input');
   assert.equal(controller.getSnapshot().commandId, id);
   assert.equal(controller.hasPending(), true);
-  clock.advance(1500);
+  clock.advance(5000);
   assert.equal(count, 1);
 });
 
@@ -192,7 +192,7 @@ test('cancelling after commitment reports no pending work and does not roll back
   const { clock, controller } = setup();
   let count = 0;
   controller.defer('A', () => count++);
-  clock.advance(1500);
+  clock.advance(5000);
   assert.equal(controller.cancel(), false);
   assert.equal(controller.getSnapshot().status, 'committed');
   assert.equal(count, 1);
@@ -209,7 +209,7 @@ test('a simulated adjacent-object recovery trace preserves A and commits intende
   controller.cancel();
   clock.advance(100);
   controller.defer('Make B blue', () => { objects.B = 'blue'; }, { ...metadata, targetId: 'B' });
-  clock.advance(1500);
+  clock.advance(5000);
   assert.deepEqual(objects, { A: 'unchanged', B: 'blue' });
   const cancelled = controller.getTelemetry().find(e => e.event === 'cancelled');
   const committed = controller.getTelemetry().find(e => e.event === 'committed');

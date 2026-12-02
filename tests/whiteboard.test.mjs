@@ -6,7 +6,7 @@ import { fakeRecognition, result } from './helpers/speech.mjs';
 async function setup() {
   const app = await createApp(); app.type('whiteboard mode');
   return { ...app, board: app.state.board, model: app.ns('modes/whiteboard.js'), strip: app.ns('core/strip.js'),
-    commit(text) { app.type(text); app.clock.advance(1500); },
+    commit(text) { app.type(text); app.clock.advance(5000); },
     get last() { return app.state.board.shapes.at(-1); },
     get svg() { return app.ids.stage.innerHTML; },
   };
@@ -197,7 +197,7 @@ test('vertex label marks the computed translated minimum and undo restores unlab
 test('hypotenuse label uses the actual longest side, and cancellation leaves labels/history untouched', async () => {
   const a = await setup(); a.commit('draw a right triangle with sides 5 12 13');
   const before = JSON.stringify(a.board);
-  a.type('label the hypotenuse'); a.clock.advance(1499); a.type('cancel'); a.clock.advance(5000);
+  a.type('label the hypotenuse'); a.clock.advance(4999); a.type('cancel'); a.clock.advance(5000);
   assert.equal(JSON.stringify(a.board), before);
   a.commit('label the hypotenuse'); assert.ok(a.svg.includes('Hypotenuse 13'));
   const count = a.board.history.length; a.commit('label the hypotenuse'); assert.equal(a.board.history.length, count);
@@ -222,7 +222,7 @@ test('colour change updates actual SVG stroke, captures figure identity, and und
   const a = await setup(); a.commit('draw a rectangle 4 by 3'); const figure = a.last;
   const id = figure.id; a.type('make it red');
   assert.equal(a.strip.getSnapshot().targetId, id); assert.equal(figure.color, 'indigo');
-  a.clock.advance(1500); assert.equal(figure.color, 'red');
+  a.clock.advance(5000); assert.equal(figure.color, 'red');
   assert.ok(a.svg.includes('stroke:#e03131'));
   a.commit('undo'); assert.equal(a.last, figure); assert.equal(figure.id, id); assert.equal(figure.color, 'indigo');
   assert.ok(a.svg.includes('stroke:#6965db'));
@@ -284,7 +284,7 @@ test('undo restores a sequence of label, colour, zoom and creation with stable f
 
 test('undo cancellation does not pop history, remove a figure, or execute later', async () => {
   const a = await setup(); a.commit('draw a circle with radius 2'); const before = JSON.stringify(a.board);
-  a.type('undo'); a.clock.advance(1499); a.key('p'); a.clock.advance(5000);
+  a.type('undo'); a.clock.advance(4999); a.key('p'); a.clock.advance(5000);
   assert.equal(JSON.stringify(a.board), before);
 });
 
@@ -293,7 +293,7 @@ test('new commands cannot commit, replace or retarget a pending Whiteboard follo
   a.type('make it red'); const pending = a.strip.getSnapshot();
   a.type('draw a rectangle 4 by 3'); a.type('undo'); a.type('zoom out');
   assert.equal(a.strip.getSnapshot().commandId, pending.commandId);
-  a.clock.advance(1500); assert.equal(a.board.shapes.length, 1); assert.equal(a.last.color, 'red');
+  a.clock.advance(5000); assert.equal(a.board.shapes.length, 1); assert.equal(a.last.color, 'red');
   assert.equal(a.last.zoom, 1); assert.equal(a.board.history.length, 2);
 });
 
@@ -301,14 +301,14 @@ test('late target changes fail before modifying either figure', async () => {
   const a = await setup(); a.commit('draw a circle with radius 2'); const first = a.last;
   a.type('make it red');
   a.board.shapes.push({ id: 'foreign', kind: 'circle', geometry: { type: 'circle', radius: 3 }, color: 'blue', zoom: 1, labels: {} });
-  a.clock.advance(1500);
+  a.clock.advance(5000);
   assert.equal(first.color, 'indigo'); assert.equal(a.last.color, 'blue');
   assert.equal(a.ids.chip.textContent, 'Failed');
 });
 
 test('externally changed figure state invalidates a pending update or undo', async () => {
   const a = await setup(); a.commit('draw a circle with radius 2'); a.type('make it red');
-  a.last.geometry.radius = 3; a.clock.advance(1500);
+  a.last.geometry.radius = 3; a.clock.advance(5000);
   assert.equal(a.last.color, 'indigo'); assert.equal(a.ids.chip.textContent, 'Failed');
   a.commit('undo'); assert.equal(a.board.shapes.length, 1); assert.equal(a.ids.chip.textContent, 'Failed');
 });
@@ -318,7 +318,7 @@ for (const pending of ['draw a rectangle 4 by 3', 'make it red', 'zoom out', 'un
     const a = await setup(); a.commit('draw a right triangle with sides 3 4 5'); const page = a.board;
     const before = JSON.stringify(page); a.type(pending);
     a.type('present mode'); a.type('next slide'); a.type('whiteboard mode'); const other = a.state.board;
-    a.clock.advance(1500); assert.equal(JSON.stringify(page), before); assert.equal(other.shapes.length, 0);
+    a.clock.advance(5000); assert.equal(JSON.stringify(page), before); assert.equal(other.shapes.length, 0);
     a.type('present mode'); a.type('go back'); a.type('whiteboard mode');
     assert.equal(a.state.board, page); assert.equal(a.state.board.id, page.id);
     assert.equal(a.state.board.shapes[0].id, page.shapes[0].id);
@@ -361,9 +361,9 @@ test('new shapes and follow-ups retain Phase 2 low-confidence confirmation and s
   a.type('whiteboard mode'); a.ns('input/speech.js').start(); const rec = fake.instances[0]; rec.begin();
   rec.result([result('draw a circle with radius two point five', .2)]);
   assert.equal(a.ns('core/strip.js').hasSuggestion(), true); assert.equal(a.state.board.shapes.length, 0);
-  a.type('yes!'); a.clock.advance(1500); const figure = a.state.board.shapes[0]; assert.equal(figure.geometry.radius, 2.5);
+  a.type('yes!'); a.clock.advance(5000); const figure = a.state.board.shapes[0]; assert.equal(figure.geometry.radius, 2.5);
   rec.result([result('draw a circle with radius two point five', .2), result('make it red', .2)], 1);
-  a.type('yes'); a.clock.advance(1499);
+  a.type('yes'); a.clock.advance(4999);
   rec.result([result('draw a circle with radius two point five', .2), result('make it red', .2), result('cancel', 0)], 2);
   a.clock.advance(5000); assert.equal(figure.color, 'indigo');
 });
@@ -372,7 +372,7 @@ test('history is bounded to 100 committed actions and ignores cancelled/failed a
   const a = await setup(); a.commit('draw a circle with radius 2');
   for (let i = 0; i < 102; i++) a.commit(i % 2 ? 'make it blue' : 'make it red');
   assert.equal(a.board.history.length, 100);
-  a.type('zoom out'); a.type('cancel'); a.clock.advance(1500);
+  a.type('zoom out'); a.type('cancel'); a.clock.advance(5000);
   a.commit('make it cyan'); assert.equal(a.board.history.length, 100);
 });
 

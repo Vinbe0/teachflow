@@ -1,6 +1,6 @@
 // Pending edit lifecycle. Owner: Adiyar Malik-Aidar.
 // Pure controller: no DOM, recogniser, mode, or shared-event dependencies.
-export const CANCEL_MS = 1500;
+export const CANCEL_MS = 5000;
 const MAX_RECORDS = 1000;
 
 export function createLifecycle({
