@@ -37,3 +37,4 @@ export default {
     { phrase: /^(yes|no)$/, example: 'yes', run: (m, ctx) => { vote(m[1], ctx); return null; } },
   ],
 };
+
