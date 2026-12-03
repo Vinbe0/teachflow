@@ -24,11 +24,11 @@ Each person owns one mode, one recogniser and one shared part. Tick items here w
 
 ## Ademi Orynbek: Quiz mode, head gestures, settings
 
-- [ ] Face Landmarker from MediaPipe for nod and shake (`input/head.js`)
-- [ ] Nod and "yes" said together count as one answer (already roughly done, needs real testing)
-- [ ] Camera bubble turns amber when the face is lost
-- [ ] Results as a bar chart, saved with the lesson
-- [ ] Settings drawer: gesture sensitivity, gaze dwell time, quiz panel width, large strip text, recalibrate gaze (`ui/settings.js`)
+- [x] Face Landmarker from MediaPipe for nod and shake (`input/head.js`)
+- [x] Nod and "yes" said together count as one answer (already roughly done, needs real testing)
+- [x] Camera bubble turns amber when the face is lost
+- [x] Results as a bar chart, saved with the lesson
+- [x] Settings drawer: gesture sensitivity, gaze dwell time, quiz panel width, large strip text, recalibrate gaze (`ui/settings.js`)
 
 ## Adiyar Malik-Aidar: Voice Whiteboard, speech, feedback
 
