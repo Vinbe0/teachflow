@@ -1,0 +1,91 @@
+--- a/app/src/modes/annotate.js
++++ b/app/src/modes/annotate.js
+@@ -4,7 +4,8 @@
+ import { renderSlide, deck } from '../core/slides.js';
+ import { resolveTarget, pointingTime, targetAt, radiusFor } from '../core/fusion.js';
+ import { on } from '../core/events.js';
+-import { cancel } from '../core/strip.js';
++import { cancel, hasPending, getSnapshot, onLifecycle } from '../core/strip.js';
++import { normalise } from '../core/commands.js';
+ import { settings } from '../ui/settings.js';
+ 
+ const COLOURS = ['blue', 'red', 'green'];
+@@ -25,6 +26,19 @@
+   return false;
+ }
+ 
++// Validate captured primitive IDs against the current slide immediately before mutation.
++function targetGuard(ctx, slide, ids) {
++  const annotations = ctx.state.annotations;
++  const labels = new Map(ids.map(id => [id, [...ctx.stage.querySelectorAll('[data-target]')].find(el => el.dataset.target === id)?.dataset.label]));
++  return () => {
++    if (ctx.state.mode !== 'annotate' || ctx.state.slide !== slide || ctx.state.annotations !== annotations) throw new Error('The original slide is no longer active.');
++    for (const id of ids) {
++      const live = [...ctx.stage.querySelectorAll('[data-target]')].filter(el => el.dataset.target === id);
++      if (live.length !== 1 || labels.get(id) == null || live[0].dataset.label !== labels.get(id)) throw new Error('The selected object changed. Select it again.');
++    }
++  };
++}
++
+ // ---- marks: circle, highlight, colour
+ function mark(type) {
+   return (m, ctx) => {
+@@ -35,10 +49,12 @@
+       ctx.show(`${el.dataset.label} already has that.`, 'No change');
+       return false;
+     }
+-    const label = `${type[0].toUpperCase() + type.slice(1)} → ${el.dataset.label}`;
++    const label = `“${m[0]}” → ${el.dataset.label}`;
++    const validate = targetGuard(ctx, slide, [target]);
+     return {
+-      label,
++      label, pageId: `slide:${slide}`, targetId: target, validate,
+       apply() {
++        validate();
+         // a new colour replaces the old one on the same object
+         const replaced = COLOURS.includes(type) ? annotations.filter(a => a.slide === slide && a.target === target && COLOURS.includes(a.type)) : [];
+         replaced.forEach(a => annotations.splice(annotations.indexOf(a), 1));
+@@ -63,9 +79,15 @@
+   next.splice(next.indexOf(s), 1);
+   next.splice(to, 0, s);
+   const label = `Move "${deck[slide].points[s]}" to position ${to + 1}`;
++  const targetValid = targetGuard(ctx, slide, [source, dest]);
++  const validate = () => {
++    targetValid();
++    if (JSON.stringify(order(state)) !== JSON.stringify(before)) throw new Error('Text order changed. Repeat the move.');
++  };
+   return {
+-    label,
++    label, pageId: `slide:${slide}`, targetId: source, validate,
+     apply() {
++      validate();
+       state.pointOrder[slide] = next;
+       history.push({ slide, label, undo() { state.pointOrder[slide] = before; } });
+     },
+@@ -119,13 +141,17 @@
+   if (document.body.dataset.mode !== 'annotate') return;
+   const stage = document.getElementById('stage');
+   const hit = settings.gaze && lastGaze ? targetAt(stage, lastGaze.x, lastGaze.y, radiusFor(lastGaze)) : null;
++  const pending = hasPending() ? getSnapshot() : null;
+   stage.querySelectorAll('[data-target]').forEach(el => {
++    el.classList.toggle('pending-target', pending?.mode === 'annotate' && pending.targetId === el.dataset.target);
+     el.classList.toggle('gaze-target', el === hit);
+     el.classList.toggle('move-source', el.dataset.target === move?.source);
+   });
+ }
+ on('gaze', e => { lastGaze = e; paint(); });
+ on('mode', () => { move = null; });
++on('command', e => { if (normalise(e.text) === 'cancel') { move = null; paint(); } });
++onLifecycle(() => paint());
+ 
+ export default {
+   id: 'annotate',
+--- a/app/styles.css
++++ b/app/styles.css
+@@ -56,3 +56,6 @@
+ .drawer input{accent-color:var(--indigo)}
+ @media (prefers-reduced-motion: reduce){*{transition:none!important}}
+ @media (max-width:900px){.layout{grid-template-columns:72px 1fr}.side{display:none}.with-panel{grid-template-columns:1fr}#commandInput{width:160px}}
++
++/* Frozen action selection remains separate from live gaze feedback. */
++.stage [data-target].pending-target{outline:3px dashed #925500;outline-offset:5px}
