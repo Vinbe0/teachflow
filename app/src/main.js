@@ -60,10 +60,20 @@ register('global', [
   { phrase: 'stop listening', example: 'stop listening', run: () => { speech.stop(); return 'Stopped listening.'; } },
 ]);
 
+// Speech recognition often mishears a lone "no", so accept close variants and repeats.
+function answerWord(text) {
+  const words = text.toLowerCase().replace(/[^a-z ]/g, ' ').split(' ').filter(Boolean);
+  const all = re => words.length > 0 && words.every(w => re.test(w));
+  if (all(/^(yes|yeah|yep)$/)) return 'yes';
+  if (all(/^(no|nope|nah|noh|know|now)$/)) return 'no';
+  return null;
+}
+
 function handle(text, source = 'typed', words = null) {
   ctx.lastWords = words || text.split(/\s+/).map(word => ({ word, t: performance.now() }));
-  const said = text.trim().toLowerCase();
-  if (strip.hasSuggestion() && (said === 'yes' || said === 'no')) { strip.answerSuggestion(said === 'yes'); return; }
+  const said = answerWord(text);
+  if (strip.hasSuggestion() && said) { strip.answerSuggestion(said === 'yes'); return; }
+  if (state.mode === 'quiz' && said) { emit('command', { text, source, ok: true }); vote(said, ctx); return; }
   const { cmd, m, suggestion } = find(state.mode, text);
   emit('command', { text, source, ok: !!cmd });
   if (!cmd) {
@@ -83,7 +93,15 @@ function handle(text, source = 'typed', words = null) {
 
 // ---- inputs
 on('speech:interim', e => strip.show(e.text, 'Listening'));
-on('speech:final', e => settings.speech && handle(e.text, 'speech', e.words));
+on('speech:final', e => {
+  if (!settings.speech) return;
+  // In quiz mode, if a single word was not heard as yes or no, try the recogniser's other guesses.
+  if (state.mode === 'quiz' && !answerWord(e.text) && !/\s/.test(e.text)) {
+    const guess = e.alternatives?.find(answerWord);
+    if (guess) return handle(guess, 'speech');
+  }
+  handle(e.text, 'speech', e.words);
+});
 on('gesture', e => {
   if (!settings.hands) return;
   if (e.name === 'open-palm') return handle('cancel', 'gesture');
@@ -93,6 +111,12 @@ on('head', e => {
   if (!settings.head) return;
   if (strip.hasSuggestion()) return strip.answerSuggestion(e.name === 'nod');
   if (state.mode === 'quiz') vote(e.name === 'nod' ? 'yes' : 'no', ctx);
+});
+
+// amber ring on the camera bubble while no face is found
+on('tracking', e => {
+  if (e.source !== 'face') return;
+  document.getElementById('camera').style.boxShadow = e.ok ? '' : '0 0 0 4px #f5a623';
 });
 
 function onSetting(key, value) {
