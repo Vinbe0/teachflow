@@ -2,6 +2,19 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createApp } from './helpers/app.mjs';
 
+test('numbered navigation uses source slides even after a board is inserted', async () => {
+  const app = await createApp();
+  app.type('go to slide 1');
+  app.type('whiteboard mode');
+  assert.equal(app.state.boards[0].after, 0);
+  app.type('present mode');
+  app.ns('core/events.js').emit('speech:final', { text: 'go to slide three', confidence: 0.99 });
+  assert.equal(app.state.slide, 2);
+  app.type('go to slide 1.5');
+  assert.equal(app.state.slide, 2);
+  assert.match(app.ids.heard.textContent, /Choose a slide from 1 to 3/);
+});
+
 test('shell preserves next/previous navigation, boundaries and immediate feedback', async () => {
   const app = await createApp();
   app.type('whiteboard mode');

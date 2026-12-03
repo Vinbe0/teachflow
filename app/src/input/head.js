@@ -1,24 +1,106 @@
-// Head gestures for quiz answers: nod = yes, shake = no.
-// Owner: Ademi Orynbek.
-// Emits: head { name: 'nod' | 'shake' } and tracking { source: 'face', ok }.
-//
-// TODO(Ademi):
-//  - load MediaPipe Face Landmarker and track the nose tip on the shared video stream
-//  - nod: two vertical direction changes of > 3 % of frame height within 1 s
-//  - shake: the same horizontally
-//  - ignore movement while the teacher is speaking a command, so a nod is not counted twice
-//  - emit tracking { ok: false } when no face is found, so the camera bubble can turn amber
-// Until then: keys "y" and "n" simulate a nod and a shake.
+// Head gestures for Quiz. Owner: Ademi Orynbek.
 import { emit } from '../core/events.js';
+import { createHeadGestureClassifier, faceAngles } from './head-gestures.js';
 
+const FRAME_INTERVAL_MS = 42, MAX_FRAME_EDGE = 640, FACE_LOST_MS = 450;
 let keyboardOn = false;
+let session;
 
-export function start(video) {
-  if (keyboardOn) return; // TODO: start the real recogniser on `video` here
+export function installKeyboard() {
+  if (keyboardOn) return;
   keyboardOn = true;
-  window.addEventListener('keydown', e => {
-    if (['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
-    if (e.key === 'y') emit('head', { name: 'nod', simulated: true });
-    if (e.key === 'n') emit('head', { name: 'shake', simulated: true });
+  window.addEventListener('keydown', event => {
+    const active = document.activeElement;
+    if (event.repeat || ['INPUT', 'TEXTAREA', 'SELECT'].includes(active?.tagName) || active?.isContentEditable) return;
+    const key = event.key.toLowerCase();
+    if (key === 'y' || key === 'n') emit('head', { name: key === 'y' ? 'nod' : 'shake', simulated: true });
   });
+}
+
+export function stop() {
+  if (!session) return;
+  const current = session;
+  session = undefined;
+  if (current.frame !== undefined) cancelAnimationFrame(current.frame);
+  current.worker.terminate();
+}
+
+export function start(video, getRound) {
+  if (!video || session?.video === video) return;
+  stop();
+  const fail = error => {
+    stop();
+    emit('tracking', { source: 'face', ok: false, error });
+  };
+  try {
+    const worker = new Worker(new URL('./face-tracker.worker.js', import.meta.url));
+    const current = { video, worker };
+    session = current;
+    let classify = createHeadGestureClassifier(), round;
+    let lastVideoTime = -1, lastFrame = -Infinity, lastFace = -Infinity, tracking;
+    const report = ok => {
+      if (tracking === ok) return;
+      tracking = ok;
+      emit('tracking', { source: 'face', ok });
+    };
+    const capture = new OffscreenCanvas(1, 1);
+    const context = capture.getContext('2d', { alpha: false });
+    if (!context) throw new Error('Cannot create the face-tracking capture canvas');
+    worker.onmessage = ({ data }) => {
+      if (session !== current) return;
+      if (data.type === 'error') {
+        fail(new Error(data.message));
+        return;
+      }
+      if (data.type === 'result') {
+        const angles = faceAngles(data.pose);
+        if (angles) {
+          lastFace = data.timestamp;
+          report(true);
+        } else if (data.timestamp - lastFace > FACE_LOST_MS) report(false);
+        const nextRound = getRound();
+        if (round !== nextRound) {
+          classify = createHeadGestureClassifier();
+          round = nextRound;
+        }
+        const name = round == null ? undefined : classify(angles, data.timestamp);
+        if (name) emit('head', { name });
+      } else if (data.type === 'ready') report(false);
+      if (session === current) current.frame = requestAnimationFrame(captureFrame);
+    };
+    worker.onerror = event => {
+      if (session === current) fail(new Error(event.message || 'Face tracker worker failed'));
+    };
+    worker.postMessage({ type: 'start' });
+
+    function captureFrame(now) {
+      if (session !== current) return;
+      if (video.readyState < 2 || !video.videoWidth || !video.videoHeight ||
+          video.currentTime === lastVideoTime || now - lastFrame < FRAME_INTERVAL_MS) {
+        current.frame = requestAnimationFrame(captureFrame);
+        return;
+      }
+      lastVideoTime = video.currentTime;
+      lastFrame = now;
+      let frame;
+      try {
+        const scale = Math.min(1, MAX_FRAME_EDGE / Math.max(video.videoWidth, video.videoHeight));
+        const width = Math.round(video.videoWidth * scale), height = Math.round(video.videoHeight * scale);
+        if (capture.width !== width || capture.height !== height) {
+          capture.width = width;
+          capture.height = height;
+        }
+        context.drawImage(video, 0, 0, width, height);
+        frame = capture.transferToImageBitmap();
+        worker.postMessage({ type: 'frame', frame, timestamp: now }, [frame]);
+        frame = null;
+      } catch (error) {
+        fail(error);
+      } finally {
+        frame?.close();
+      }
+    }
+  } catch (error) {
+    fail(error);
+  }
 }

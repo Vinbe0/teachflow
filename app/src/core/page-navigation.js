@@ -1,6 +1,6 @@
 // Lesson page navigation and strip. Owner: Adiyar Malik-Aidar.
 // Ordering remains owned by slides.js pages(state); this module adds stable keys/UI.
-import { deck, pages } from './slides.js';
+import { lessonSlides, pages } from './slides.js';
 import { normalise } from './commands.js';
 import { hasPending } from './strip.js';
 import whiteboard from '../modes/whiteboard.js';
@@ -11,7 +11,7 @@ export function lessonPages(state) {
   return pages(state).map(page => {
     if (page.kind === 'slide') {
       return { ...page, id: `slide:${page.index}`, label: `Slide ${page.index + 1}`,
-        description: `Slide ${page.index + 1}: ${deck[page.index].title}` };
+        description: `Slide ${page.index + 1}: ${lessonSlides(state)[page.index].title}` };
     }
     const count = page.board.shapes?.length ?? 0;
     return { ...page, id: `board:${page.board.id}`, label: `Board ${page.board.id}`,
@@ -27,9 +27,9 @@ export function activePageId(state) {
   return `slide:${state.slide}`;
 }
 
-function validBoard(board) {
+function validBoard(state, board) {
   return Number.isSafeInteger(board.id) && board.id > 0 && Number.isInteger(board.after) &&
-    board.after >= 0 && board.after < deck.length && Array.isArray(board.shapes);
+    board.after >= 0 && board.after < lessonSlides(state).length && Array.isArray(board.shapes);
 }
 
 // A selection never creates a board. Existing next/previous-slide behavior is separate.
@@ -37,7 +37,7 @@ export function navigatePage(id, ctx) {
   const { state } = ctx;
   const matches = lessonPages(state).filter(page => page.id === id);
   const page = matches.length === 1 ? matches[0] : null;
-  if (!page || (page.kind === 'board' && !validBoard(page.board))) {
+  if (!page || (page.kind === 'board' && !validBoard(state, page.board))) {
     ctx.show('That lesson page is unavailable. Choose an existing slide or board from the page strip.', 'Unavailable');
     return null;
   }
@@ -50,13 +50,13 @@ export function navigatePage(id, ctx) {
     if (page.kind === 'board') whiteboard.enter(state); // initialize legacy history through its owner
     ctx.render(); // same-mode page changes still update context/cancel
   } else ctx.setMode(mode);
-  const feedback = page.kind === 'board' ? `${page.label}, after slide ${state.slide + 1}.` : `${page.label} of ${deck.length}.`;
+  const feedback = page.kind === 'board' ? `${page.label}, after slide ${state.slide + 1}.` : `${page.label} of ${lessonSlides(state).length}.`;
   return feedback + (cancelled ? ' Pending edit cancelled.' : '');
 }
 
 export function goToBoardPage(ctx, rawId) {
   const { state } = ctx;
-  const available = lessonPages(state).filter(page => page.kind === 'board' && validBoard(page.board));
+  const available = lessonPages(state).filter(page => page.kind === 'board' && validBoard(state, page.board));
   let board;
   if (rawId != null) {
     const value = normalise(rawId);

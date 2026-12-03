@@ -4,7 +4,7 @@
 // Owner: Adiyar Malik-Aidar (speech command parsing). Modes register their own commands.
 //
 // A command: { phrase: 'next slide' | RegExp, run(match, ctx), edits: boolean, example: string }
-//   edits: true  -> goes through the 1.5 s cancel window in the command strip
+//   edits: true  -> goes through the cancel window in the command strip
 //   edits: false -> runs at once (easy to undo, e.g. changing a slide)
 //   fallback: true -> explicit unsupported-command feedback after close suggestions
 

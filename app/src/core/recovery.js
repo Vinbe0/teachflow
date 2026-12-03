@@ -1,6 +1,6 @@
 // Controlled recovery protocol adapter. Owner: Adiyar Malik-Aidar.
 // The isolated walkthrough supplies its own target/action fixture. This is not Annotate.
-import { createLifecycle } from './lifecycle.js';
+import { CANCEL_MS, createLifecycle } from './lifecycle.js';
 import { normalise, confirmation, recognitionConfidence, LOW_CONFIDENCE } from './commands.js';
 
 export const GAZE_MAX_AGE_MS = 500;
@@ -81,7 +81,7 @@ export function createRecovery({ getTargets, prepare, now = () => performance.no
         record('recovery-complete', { ...summary(), commandId: action.commandId, targetId: action.targetId });
       }
     }
-    message = action.status === 'pending' ? `Recognized “${recognition?.text}” → ${action.label}. Frozen for 1.5 seconds; cancel if wrong.` :
+    message = action.status === 'pending' ? `Recognized “${recognition?.text}” → ${action.label}. You have ${CANCEL_MS / 1000} seconds to cancel.` :
       action.status === 'cancelled' ? 'Cancelled. The pending object was not changed. Select the intended object again.' :
       action.status === 'committed' ? `Committed to ${action.label}.${trial.outcome === 'success' ? ' Recovery complete.' : ' Undo is available.'}` :
       action.status === 'failed' ? `Failed: ${action.reason}` : message;

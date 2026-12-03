@@ -1,4 +1,4 @@
-// Supplemental checks against pinned unmerged Annotate source, never merged.
+// Checks against the integrated Annotate implementation.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createAnnotateApp } from './helpers/annotate-branch.mjs';
@@ -17,7 +17,7 @@ test('low-confidence Annotate confirmation retains original pointing-word timing
   a.rec.result([result('circle this', 0.2)]);
   assert.equal(a.ns('core/strip.js').hasSuggestion(), true);
   a.lookAt(1); a.ids.suggestYes.onclick();
-  a.clock.advance(1500);
+  a.clock.advance(5000);
   assert.equal(a.state.annotations.length, 1);
   assert.equal(a.state.annotations[0].target, 'point-0');
 });
@@ -28,12 +28,12 @@ test('confirmed speech annotations retain Phase 1 cancellation and pending-edit 
   a.rec.result([result('circle this', 0.2), result('make this blue', 0.2)], 1);
   assert.equal(a.ns('core/strip.js').hasSuggestion(), false);
   a.rec.result([result('circle this', 0.2), result('make this blue', 0.2), result('cancel', 0)], 2);
-  a.clock.advance(1500);
+  a.clock.advance(5000);
   assert.equal(a.state.annotations.length, 0);
   assert.equal(a.ns('core/strip.js').getSnapshot().status, 'cancelled');
 });
 
-test('changed multi-final speech results navigate through the unmerged mode without replay', async () => {
+test('changed multi-final speech results navigate through Annotate without replay', async () => {
   const a = await setup();
   a.rec.result([result('next slide'), result('go back')]);
   assert.equal(a.state.slide, 1);

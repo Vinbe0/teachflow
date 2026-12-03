@@ -8,7 +8,7 @@ async function setup() {
   const fake = fakeRecognition();
   const app = await createApp({ SpeechRecognition: fake.Recognition });
   app.type('whiteboard mode');
-  app.type('draw a circle with radius 2'); app.clock.advance(1500);
+  app.type('draw a circle with radius 2'); app.clock.advance(5000);
   app.ns('input/speech.js').start();
   const recognition = fake.instances[0]; recognition.begin();
   const entries = [];

@@ -25,7 +25,7 @@ test('whiteboard edits commit with stable figure identity and populated pages ar
   app.type('whiteboard mode');
   const page = app.state.board;
   app.type('graph y equals x squared');
-  app.clock.advance(1500);
+  app.clock.advance(5000);
   assert.equal(page.shapes.length, 1);
   assert.ok(page.shapes[0].id);
   assert.equal(app.ids.chip.textContent, 'Committed');
@@ -40,7 +40,7 @@ test('typed cancel prevents drawing and reports cancellation', async () => {
   const app = await createApp();
   app.type('whiteboard mode');
   app.type('graph y equals x squared');
-  app.clock.advance(1499);
+  app.clock.advance(4999);
   app.type('cancel');
   app.clock.advance(10000);
   assert.equal(app.state.board.shapes.length, 0);
@@ -55,7 +55,7 @@ test('second typed edit is rejected visibly and leaves the first pending', async
   app.type('draw a right triangle with sides 3 4 5');
   assert.match(app.ids.chip.textContent, /finish or cancel/);
   assert.equal(app.state.board.shapes.length, 0);
-  app.clock.advance(1500);
+  app.clock.advance(5000);
   assert.equal(app.state.board.shapes.length, 1);
   assert.equal(app.state.board.shapes[0].kind, 'parabola');
 });
@@ -68,7 +68,7 @@ test('mode change cancels queued drawing before navigation to another board', as
   app.type('back to slides');
   app.type('next slide');
   app.type('whiteboard mode');
-  app.clock.advance(1500);
+  app.clock.advance(5000);
   assert.equal(original.shapes.length, 0);
   assert.equal(app.state.board.shapes.length, 0);
 });
@@ -105,6 +105,29 @@ test('another command in the same mode clears an old suggestion', async () => {
   app.type('start question');
   app.key('y');
   assert.equal(app.ns('modes/quiz.js').quiz.yes, 1);
+});
+
+test('Quiz displays the tally while collecting typed and keyboard answers', async () => {
+  const app = await createApp();
+  app.type('quiz mode');
+  app.type('start question');
+  app.key('y');
+  assert.match(app.ids.stage.innerHTML, /Yes 1<\/p><div class="bar yes"[^>]*><i style="width:100%"/);
+  app.clock.advance(1200);
+  app.type('no');
+  assert.match(app.ids.stage.innerHTML, /No 1<\/p><div class="bar no"[^>]*><i style="width:50%"/);
+  app.type('show results');
+  assert.match(app.ids.stage.innerHTML, /Results/);
+});
+
+test('Quiz accepts the first answer immediately after starting the next question', async () => {
+  const app = await createApp();
+  app.type('quiz mode');
+  app.type('start question');
+  app.type('yes');
+  app.type('start question');
+  app.key('n');
+  assert.equal(app.ns('modes/quiz.js').quiz.no, 1);
 });
 
 test('cancel clears a suggestion even when there is no pending edit', async () => {
@@ -151,7 +174,7 @@ test('existing simulated open palm, head and arrow inputs remain available', asy
   app.type('whiteboard mode');
   app.type('graph y equals x squared');
   app.key('p');
-  app.clock.advance(1500);
+  app.clock.advance(5000);
   assert.equal(app.state.board.shapes.length, 0);
   app.type('present mode');
   const slide = app.state.slide;
@@ -169,7 +192,11 @@ test('mouse-gaze annotation is cancelled on mode change before slide navigation'
   const app = await createApp();
   app.type('whiteboard mode');
   app.type('annotate mode');
-  app.setTarget({ dataset: { target: 'chart', label: 'chart' }, closest() { return this; } });
+  app.setTargets([{
+    dataset: { target: 'chart', label: 'chart' },
+    getBoundingClientRect: () => ({ left: 50, top: 50, right: 150, bottom: 150 }),
+    classList: { toggle() {} },
+  }]);
   app.mouse(100, 100);
   app.clock.advance(100);
   assert.equal(app.ns('core/events.js').recent('gaze')[0].simulated, true);
@@ -177,7 +204,7 @@ test('mouse-gaze annotation is cancelled on mode change before slide navigation'
   assert.equal(app.ns('core/strip.js').hasPending(), true);
   app.type('present mode');
   app.type('next slide');
-  app.clock.advance(1500);
+  app.clock.advance(5000);
   assert.equal(app.state.annotations.length, 0);
 });
 
@@ -185,11 +212,11 @@ test('failed action feedback is visible and accepts a later retry', async () => 
   const app = await createApp();
   const strip = app.ns('core/strip.js');
   strip.defer('Colour missing object', () => { throw new Error('Object removed'); });
-  app.clock.advance(1500);
+  app.clock.advance(5000);
   assert.equal(app.ids.chip.textContent, 'Failed');
   assert.match(app.ids.heard.textContent, /Object removed/);
   strip.defer('Retry', () => {});
-  app.clock.advance(1500);
+  app.clock.advance(5000);
   assert.equal(app.ids.chip.textContent, 'Committed');
 });
 
@@ -245,11 +272,11 @@ test('shell telemetry carries the whiteboard page, target, source and stable com
   assert.equal(pending.pageId, `board:${app.state.board.id}`);
   assert.match(pending.targetId, /^figure-/);
   assert.equal(pending.source, 'typed');
-  app.clock.advance(1500);
+  app.clock.advance(5000);
   const committed = strip.getTelemetry().find(e => e.event === 'committed');
   assert.equal(committed.commandId, pending.commandId);
   assert.equal(committed.targetId, app.state.board.shapes[0].id);
-  assert.equal(committed.t - pending.previewRequestedAt, 1500);
+  assert.equal(committed.t - pending.previewRequestedAt, 5000);
 });
 
 test('same-mode navigation cancels an annotation before application, including a return trip', async () => {
@@ -261,12 +288,16 @@ test('same-mode navigation cancels an annotation before application, including a
     { phrase: 'next slide', run: (m, ctx) => ctx.go(1) },
     { phrase: 'go back', run: (m, ctx) => ctx.go(-1) },
   ]);
-  app.setTarget({ dataset: { target: 'chart', label: 'chart' }, closest() { return this; } });
+  app.setTargets([{
+    dataset: { target: 'chart', label: 'chart' },
+    getBoundingClientRect: () => ({ left: 50, top: 50, right: 150, bottom: 150 }),
+    classList: { toggle() {} },
+  }]);
   app.ns('core/events.js').emit('gaze', { x: 100, y: 100 });
   app.type('circle this');
   app.type('next slide');
   app.type('go back');
-  app.clock.advance(1500);
+  app.clock.advance(5000);
   assert.equal(app.state.annotations.length, 0);
   assert.equal(app.ns('core/strip.js').getSnapshot().status, 'cancelled');
 });
@@ -278,7 +309,7 @@ test('late shell context guard rejects state changes that did not render', async
   const page = app.state.board;
   app.state.board = { id: 999, after: app.state.slide, shapes: [] };
   app.state.boards.push(app.state.board);
-  app.clock.advance(1500);
+  app.clock.advance(5000);
   assert.equal(page.shapes.length, 0);
   assert.equal(app.ns('core/strip.js').getSnapshot().status, 'cancelled');
 });
@@ -294,7 +325,7 @@ test('second edit handlers cannot run preparation side effects while another edi
   app.type('graph y equals x squared');
   app.type('another edit');
   assert.equal(prepared, 0);
-  app.clock.advance(1500);
+  app.clock.advance(5000);
   assert.equal(app.state.board.shapes.length, 1);
 });
 
@@ -320,7 +351,7 @@ test('an action declaring another page fails without changing either page', asyn
     run: () => ({ label: 'Wrong page', pageId: 'slide:999', apply: () => applied++ }),
   }]);
   app.type('wrong page');
-  app.clock.advance(1500);
+  app.clock.advance(5000);
   assert.equal(applied, 0);
   assert.equal(app.ids.chip.textContent, 'Failed');
 });
@@ -331,7 +362,7 @@ test('removed board validation fails before drawing rather than claiming commitm
   const page = app.state.board;
   app.type('graph y equals x squared');
   app.state.boards = [];
-  app.clock.advance(1500);
+  app.clock.advance(5000);
   assert.equal(page.shapes.length, 0);
   assert.equal(app.ids.chip.textContent, 'Failed');
 });
@@ -343,7 +374,7 @@ test('an apply callback returning false is failed and never reported committed',
     run: () => ({ label: 'Cannot apply', apply: () => false }),
   }]);
   app.type('cannot apply');
-  app.clock.advance(1500);
+  app.clock.advance(5000);
   assert.equal(app.ids.chip.textContent, 'Failed');
   assert.equal(app.ns('core/strip.js').getTelemetry().some(e => e.event === 'committed'), false);
 });
@@ -356,7 +387,7 @@ test('declared asynchronous actions are rejected before their bodies execute', a
     run: () => ({ label: 'Async edit', apply: async () => { applied++; } }),
   }]);
   app.type('async edit');
-  app.clock.advance(1500);
+  app.clock.advance(5000);
   assert.equal(applied, 0);
   assert.equal(app.ids.chip.textContent, 'Failed');
 });
@@ -370,7 +401,7 @@ test('silent cancellation retains its legacy UI behavior and still invalidates t
   assert.equal(strip.cancel(true), true);
   assert.equal(app.ids.heard.textContent, before);
   assert.equal(app.ids.cancelBar.hidden, true);
-  app.clock.advance(1500);
+  app.clock.advance(5000);
   assert.equal(count, 0);
   assert.equal(strip.getSnapshot().status, 'cancelled');
 });
@@ -381,6 +412,6 @@ test('keyboard simulation still ignores keys typed into the command field', asyn
   app.type('graph y equals x squared');
   app.document.activeElement = { tagName: 'INPUT' };
   app.key('p');
-  app.clock.advance(1500);
+  app.clock.advance(5000);
   assert.equal(app.state.board.shapes.length, 1);
 });

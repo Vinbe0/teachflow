@@ -6,11 +6,40 @@ import { fakeRecognition, result } from './helpers/speech.mjs';
 async function setup() {
   const app = await createApp(); app.type('whiteboard mode');
   return { ...app, board: app.state.board, model: app.ns('modes/whiteboard.js'), strip: app.ns('core/strip.js'),
-    commit(text) { app.type(text); app.clock.advance(1500); },
+    commit(text) { app.type(text); app.clock.advance(5000); },
     get last() { return app.state.board.shapes.at(-1); },
     get svg() { return app.ids.stage.innerHTML; },
   };
 }
+
+test('a graph is visible immediately and can be cancelled before it joins the board', async () => {
+  const app = await setup();
+  app.type('graph y equals x squared');
+  assert.match(app.svg, /data-graph="parabola"/);
+  assert.equal(app.board.shapes.length, 0);
+  assert.equal(app.strip.hasPending(), true);
+  app.type('cancel');
+  assert.doesNotMatch(app.svg, /data-graph=/);
+  app.clock.advance(5000);
+  assert.equal(app.board.shapes.length, 0);
+  app.type('graph y equals 2x plus 1');
+  assert.match(app.svg, /data-graph="linear"/);
+  app.clock.advance(5000);
+  assert.equal(app.board.shapes.length, 1);
+  assert.equal([...app.svg.matchAll(/data-graph=/g)].length, 1);
+});
+
+test('equations on one board share a coordinate plane and a matching sidebar', async () => {
+  const app = await setup();
+  app.commit('graph y equals x squared');
+  app.type('graph y equals 2x plus 1');
+  assert.equal([...app.svg.matchAll(/data-axis="x"/g)].length, 1);
+  assert.equal([...app.svg.matchAll(/data-graph=/g)].length, 2);
+  assert.match(app.svg, /aria-label="Equations"[\s\S]*y = x².*y = 2x \+ 1.*Pending/);
+  app.clock.advance(5000);
+  assert.notEqual(app.board.shapes[0].color, app.board.shapes[1].color);
+  assert.doesNotMatch(app.svg, /<small>Pending/);
+});
 const plain = value => JSON.parse(JSON.stringify(value));
 const close = (actual, expected, tolerance = 1e-5) => assert.ok(Math.abs(actual - expected) <= tolerance, `${actual} differs from ${expected}`);
 function attributes(markup) {
@@ -22,6 +51,31 @@ function points(markup) {
   return source.split(' ').map(point => point.split(',').map(Number));
 }
 const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+test('cursor-anchored zoom and pinch preserve the same world point', async () => {
+  const app = await setup();
+  const { planeBounds, movePlane } = app.ns('modes/graph-plane.js');
+  const camera = { x: 3, y: -2, scale: 40 };
+  const from = { x: 290, y: 75 }, to = { x: 360, y: 110 };
+  const before = planeBounds(camera, 640, 300);
+  const after = planeBounds(movePlane(camera, 1.8, from, to, 640, 300), 640, 300);
+  close(before.xMin + from.x / before.scale, after.xMin + to.x / after.scale);
+  close(before.yMax - from.y / before.scale, after.yMax - to.y / after.scale);
+});
+
+test('point selection finds the nearby curve in screen space and ignores empty space', async () => {
+  const app = await setup();
+  const { planeBounds, nearestCurve } = app.ns('modes/graph-plane.js');
+  const view = planeBounds({ x: 0, y: 0, scale: 50 }, 640, 300);
+  const curves = [{ id: 'line', a: 0, b: 100, c: 0 }, { id: 'parabola', a: 1, b: 0, c: 0 }];
+  const selected = nearestCurve(view, curves, { x: 329, y: 50 }, 12);
+  assert.equal(selected.id, 'line');
+  close(selected.y, 100 * selected.x);
+  const parabola = nearestCurve(view, curves, { x: 370, y: 100 }, 12);
+  assert.equal(parabola.id, 'parabola');
+  close(parabola.x, 1);
+  assert.equal(nearestCurve(view, curves, { x: 600, y: 140 }, 12), undefined);
+});
 
 for (const [command, radius] of [
   ['draw a circle with radius 2', 2], ['draw a circle with radius .5', 0.5],
@@ -155,19 +209,21 @@ for (const [command, coefficients] of [
     close(data.y, (coefficients[0]*data.x + coefficients[1])*data.x + coefficients[2], 2e-5);
   }
   const clip = path['clip-path'].match(/url\(#([^)]+)\)/)[1];
-  assert.ok(a.svg.includes(`<clipPath id="${clip}"><rect x="58" y="54" width="260" height="204"`));
+  assert.ok(a.svg.includes(`<clipPath id="${clip}"><rect x="${view.left}" y="${view.top}" width="${view.width}" height="${view.height}"`));
 });
 
 test('graph transformation maps both corners and the origin consistently; labels match tick coordinates', async () => {
   const a = await setup(); a.commit('graph y equals 2x plus 1');
   const view = a.model.graphViewport(a.last.geometry);
-  assert.deepEqual(plain(a.model.graphToSVG(view, view.xMin, view.yMax)), { x: 58, y: 54 });
-  assert.deepEqual(plain(a.model.graphToSVG(view, view.xMax, view.yMin)), { x: 318, y: 258 });
+  assert.deepEqual(plain(a.model.graphToSVG(view, view.xMin, view.yMax)), { x: view.left, y: view.top });
+  assert.deepEqual(plain(a.model.graphToSVG(view, view.xMax, view.yMin)), { x: view.left + view.width, y: view.top + view.height });
   const origin = a.model.graphToSVG(view, 0, 0);
+  const unit = a.model.graphToSVG(view, 1, 1);
+  close(unit.x - origin.x, origin.y - unit.y);
   const xAxis = attributes(a.svg.match(/<line[^>]+data-axis="x"[^>]*>/)[0]);
   const yAxis = attributes(a.svg.match(/<line[^>]+data-axis="y"[^>]*>/)[0]);
   close(Number(xAxis.y1), origin.y); close(Number(yAxis.x1), origin.x);
-  for (const value of [-10, -5, 0, 5, 10]) assert.ok(a.svg.includes(`>${value}</text>`));
+  for (const value of [-6, -4, -2, 0, 2, 4, 6]) assert.ok(a.svg.includes(`>${value}</text>`));
 });
 
 test('graph bounds contain a translated vertex and origin for upward/downward curves and large supported coefficients', async () => {
@@ -197,7 +253,7 @@ test('vertex label marks the computed translated minimum and undo restores unlab
 test('hypotenuse label uses the actual longest side, and cancellation leaves labels/history untouched', async () => {
   const a = await setup(); a.commit('draw a right triangle with sides 5 12 13');
   const before = JSON.stringify(a.board);
-  a.type('label the hypotenuse'); a.clock.advance(1499); a.type('cancel'); a.clock.advance(5000);
+  a.type('label the hypotenuse'); a.clock.advance(4999); a.type('cancel'); a.clock.advance(5000);
   assert.equal(JSON.stringify(a.board), before);
   a.commit('label the hypotenuse'); assert.ok(a.svg.includes('Hypotenuse 13'));
   const count = a.board.history.length; a.commit('label the hypotenuse'); assert.equal(a.board.history.length, count);
@@ -222,7 +278,7 @@ test('colour change updates actual SVG stroke, captures figure identity, and und
   const a = await setup(); a.commit('draw a rectangle 4 by 3'); const figure = a.last;
   const id = figure.id; a.type('make it red');
   assert.equal(a.strip.getSnapshot().targetId, id); assert.equal(figure.color, 'indigo');
-  a.clock.advance(1500); assert.equal(figure.color, 'red');
+  a.clock.advance(5000); assert.equal(figure.color, 'red');
   assert.ok(a.svg.includes('stroke:#e03131'));
   a.commit('undo'); assert.equal(a.last, figure); assert.equal(figure.id, id); assert.equal(figure.color, 'indigo');
   assert.ok(a.svg.includes('stroke:#6965db'));
@@ -284,7 +340,7 @@ test('undo restores a sequence of label, colour, zoom and creation with stable f
 
 test('undo cancellation does not pop history, remove a figure, or execute later', async () => {
   const a = await setup(); a.commit('draw a circle with radius 2'); const before = JSON.stringify(a.board);
-  a.type('undo'); a.clock.advance(1499); a.key('p'); a.clock.advance(5000);
+  a.type('undo'); a.clock.advance(4999); a.key('p'); a.clock.advance(5000);
   assert.equal(JSON.stringify(a.board), before);
 });
 
@@ -293,7 +349,7 @@ test('new commands cannot commit, replace or retarget a pending Whiteboard follo
   a.type('make it red'); const pending = a.strip.getSnapshot();
   a.type('draw a rectangle 4 by 3'); a.type('undo'); a.type('zoom out');
   assert.equal(a.strip.getSnapshot().commandId, pending.commandId);
-  a.clock.advance(1500); assert.equal(a.board.shapes.length, 1); assert.equal(a.last.color, 'red');
+  a.clock.advance(5000); assert.equal(a.board.shapes.length, 1); assert.equal(a.last.color, 'red');
   assert.equal(a.last.zoom, 1); assert.equal(a.board.history.length, 2);
 });
 
@@ -301,14 +357,14 @@ test('late target changes fail before modifying either figure', async () => {
   const a = await setup(); a.commit('draw a circle with radius 2'); const first = a.last;
   a.type('make it red');
   a.board.shapes.push({ id: 'foreign', kind: 'circle', geometry: { type: 'circle', radius: 3 }, color: 'blue', zoom: 1, labels: {} });
-  a.clock.advance(1500);
+  a.clock.advance(5000);
   assert.equal(first.color, 'indigo'); assert.equal(a.last.color, 'blue');
   assert.equal(a.ids.chip.textContent, 'Failed');
 });
 
 test('externally changed figure state invalidates a pending update or undo', async () => {
   const a = await setup(); a.commit('draw a circle with radius 2'); a.type('make it red');
-  a.last.geometry.radius = 3; a.clock.advance(1500);
+  a.last.geometry.radius = 3; a.clock.advance(5000);
   assert.equal(a.last.color, 'indigo'); assert.equal(a.ids.chip.textContent, 'Failed');
   a.commit('undo'); assert.equal(a.board.shapes.length, 1); assert.equal(a.ids.chip.textContent, 'Failed');
 });
@@ -318,7 +374,7 @@ for (const pending of ['draw a rectangle 4 by 3', 'make it red', 'zoom out', 'un
     const a = await setup(); a.commit('draw a right triangle with sides 3 4 5'); const page = a.board;
     const before = JSON.stringify(page); a.type(pending);
     a.type('present mode'); a.type('next slide'); a.type('whiteboard mode'); const other = a.state.board;
-    a.clock.advance(1500); assert.equal(JSON.stringify(page), before); assert.equal(other.shapes.length, 0);
+    a.clock.advance(5000); assert.equal(JSON.stringify(page), before); assert.equal(other.shapes.length, 0);
     a.type('present mode'); a.type('go back'); a.type('whiteboard mode');
     assert.equal(a.state.board, page); assert.equal(a.state.board.id, page.id);
     assert.equal(a.state.board.shapes[0].id, page.shapes[0].id);
@@ -342,8 +398,9 @@ test('legacy populated Phase 1 figures render without data loss or duplicate pag
 });
 
 test('clipping IDs are unique across figures and page state; figure markup is accessible', async () => {
-  const a = await setup(); a.commit('graph y=x²'); a.commit('graph y=2x+1');
+  const a = await setup(); a.commit('graph y=x²'); a.commit('graph y=2x+1'); a.commit('draw a circle with radius 2');
   const ids = [...a.svg.matchAll(/<clipPath id="([^"]+)"/g)].map(m => m[1]);
+  assert.equal(ids.length, 2);
   assert.equal(new Set(ids).size, 2);
   assert.equal(a.ids.heard.attributes.role, 'status'); assert.equal(a.ids.heard.attributes['aria-live'], 'polite');
   assert.ok(a.svg.includes('role="group" aria-label=')); assert.ok(a.svg.includes('<title>'));
@@ -361,9 +418,9 @@ test('new shapes and follow-ups retain Phase 2 low-confidence confirmation and s
   a.type('whiteboard mode'); a.ns('input/speech.js').start(); const rec = fake.instances[0]; rec.begin();
   rec.result([result('draw a circle with radius two point five', .2)]);
   assert.equal(a.ns('core/strip.js').hasSuggestion(), true); assert.equal(a.state.board.shapes.length, 0);
-  a.type('yes!'); a.clock.advance(1500); const figure = a.state.board.shapes[0]; assert.equal(figure.geometry.radius, 2.5);
+  a.type('yes!'); a.clock.advance(5000); const figure = a.state.board.shapes[0]; assert.equal(figure.geometry.radius, 2.5);
   rec.result([result('draw a circle with radius two point five', .2), result('make it red', .2)], 1);
-  a.type('yes'); a.clock.advance(1499);
+  a.type('yes'); a.clock.advance(4999);
   rec.result([result('draw a circle with radius two point five', .2), result('make it red', .2), result('cancel', 0)], 2);
   a.clock.advance(5000); assert.equal(figure.color, 'indigo');
 });
@@ -372,7 +429,7 @@ test('history is bounded to 100 committed actions and ignores cancelled/failed a
   const a = await setup(); a.commit('draw a circle with radius 2');
   for (let i = 0; i < 102; i++) a.commit(i % 2 ? 'make it blue' : 'make it red');
   assert.equal(a.board.history.length, 100);
-  a.type('zoom out'); a.type('cancel'); a.clock.advance(1500);
+  a.type('zoom out'); a.type('cancel'); a.clock.advance(5000);
   a.commit('make it cyan'); assert.equal(a.board.history.length, 100);
 });
 
@@ -393,11 +450,11 @@ test('graph fallback preserves close-pattern suggestions without running a faile
   assert.equal(a.strip.hasPending(), false); assert.equal(a.board.history.length, 0);
 });
 
-test('board image has a linked accessible description of dimensions and vertex labels', async () => {
+test('the plot and geometry image have linked accessible descriptions', async () => {
   const a = await setup(); a.commit('draw a circle with radius 2'); a.commit('graph y=x^2-4x+3'); a.commit('label the vertex');
-  const svg = attributes(a.svg.match(/<svg[^>]+>/)[0]);
-  assert.ok(svg['aria-describedby']);
-  const desc = a.svg.match(/<desc id="[^"]+">([^<]+)<\/desc>/)[1];
-  assert.ok(desc.includes('Radius 2')); assert.ok(desc.includes('vertex labelled (2, -1)'));
-  assert.ok(a.svg.includes(`<desc id="${svg['aria-describedby']}">`));
+  const images = [...a.svg.matchAll(/<svg[^>]+>/g)].map(match => attributes(match[0]));
+  assert.equal(images.length, 2);
+  const descriptions = new Map([...a.svg.matchAll(/<desc id="([^"]+)">([^<]+)<\/desc>/g)].map(match => match.slice(1)));
+  assert.match(descriptions.get(images[0]['aria-describedby'].split(' ')[0]), /vertex labelled \(2, -1\)/);
+  assert.match(descriptions.get(images[1]['aria-describedby']), /Radius 2/);
 });
