@@ -1,0 +1,35 @@
+<!doctype html>
+<!-- Isolated recovery fixture. Owner: Adiyar Malik-Aidar. No production Annotate integration. -->
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TeachFlow · Controlled Recovery</title><link rel="stylesheet" href="./recovery.css"></head>
+<body>
+<header><strong>TeachFlow</strong><span>Controlled wrong-object recovery</span><span class="badge">Isolated simulation</span></header>
+<main>
+  <p class="notice">Transcript replay and target choices are simulated. This fixture uses TeachFlow’s command lifecycle with a five-second cancel window.</p>
+  <form id="trialForm" class="trial-controls">
+    <label>Anonymous participant ID <input id="participant" value="DEMO" maxlength="32" pattern="[A-Za-z0-9_-]+" required></label>
+    <label>Trial <input id="trialNumber" type="number" value="1" min="1" step="1" required></label>
+    <label>Intended object <select id="intended"><option value="object-b">B · Supply rises</option><option value="object-a">A · Demand rises</option></select></label>
+    <label>Run type <select id="runKind"><option value="simulation">Simulation</option><option value="practice">Practice</option><option value="participant">Participant trial · facilitator only</option></select></label>
+    <button type="submit">Start / reset trial</button>
+  </form>
+  <section class="slide" aria-label="Recovery slide with adjacent objects">
+    <div class="slide-heading"><div><span class="kicker">Controlled slide · adjacent objects</span><h1>Changes in the market</h1></div><p id="goal">Start a trial to set the intended object.</p></div>
+    <div class="objects" id="objects">
+      <button type="button" class="object" data-object="object-a" id="objectA" aria-label="Select A: Demand rises"><strong>A</strong><h2>Demand rises</h2><p>Buyers want more at each price.</p><span class="mark-state">Unchanged</span></button>
+      <button type="button" class="object" data-object="object-b" id="objectB" aria-label="Select B: Supply rises"><strong>B</strong><h2>Supply rises</h2><p>Sellers offer more at each price.</p><span class="mark-state">Unchanged</span></button>
+    </div>
+    <div class="legend"><span>Blue border: current choice</span><span>Dashed amber outline: frozen pending target</span><span>Purple ring: committed circle</span></div>
+  </section>
+  <section class="feedback" aria-label="Command and target preview">
+    <p id="recognized">Recognized command: none</p><p id="target">Current selection: none</p><p id="frozen">Frozen pending target: none</p>
+    <div id="countdown" hidden><i></i></div>
+    <p id="status" role="status" aria-live="polite" aria-atomic="true">Start a controlled trial.</p>
+    <div id="confirmation" hidden><button id="yes" type="button">Yes, use this command and target</button><button id="no" type="button">No, dismiss</button></div>
+  </section>
+  <div class="action-controls"><button id="replay" type="button">Replay correct transcript: circle this</button><button id="cancel" type="button">Cancel pending action</button><button id="undo" type="button">Undo committed circle</button><button id="leave" type="button">Leave slide</button><button id="return" type="button" hidden>Return to recovery slide</button></div>
+  <div class="input-controls"><form id="commandForm"><label>Command <input id="command" placeholder="circle this / cancel / undo" autocomplete="off"></label><button type="submit">Run typed command</button></form><button id="mic" type="button">Start microphone</button><span id="micState">Microphone off</span></div>
+  <p><label><input id="pointerGaze" type="checkbox"> Use pointer as simulated gaze</label> · Leave unchecked for deliberate A/B button selection. <kbd>P</kbd> cancels outside text fields.</p>
+  <details><summary>Timing and local records</summary><p>Recorded with performance.now(). Timing starts when pending feedback is requested, not physical screen paint. Simulation runs are not participant results.</p><pre id="metrics">No recovery timing yet.</pre><button id="download" type="button">Download local telemetry JSON</button></details>
+</main><script type="module" src="./recovery.js"></script>
+</body></html>

@@ -1,0 +1,70 @@
+--- a/app/src/main.js
++++ b/app/src/main.js
+@@ -4,6 +4,7 @@
+ import { register, plan, examples, normalise, confirmation } from './core/commands.js';
+ import * as strip from './core/strip.js';
+ import { deck } from './core/slides.js';
++import { renderPageStrip, navigatePage, goToBoardPage } from './core/page-navigation.js';
+ import * as speech from './input/speech.js';
+ import * as hands from './input/hands.js';
+ import * as head from './input/head.js';
+@@ -55,12 +56,14 @@
+   document.getElementById('modeName').textContent = `${modes[state.mode].label} mode`;
+   document.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('active', b.dataset.mode === state.mode));
+   document.getElementById('examples').textContent = 'Try: ' + examples(state.mode).slice(0, 4).map(e => `"${e}"`).join(', ');
++  renderPageStrip(state, document.getElementById('pageStrip'));
+ }
+ 
+ // ---- commands
+ for (const m of Object.values(modes)) register(m.id, m.commands);
+ register('global', [
+   { phrase: /^(present|annotate|quiz|whiteboard) mode$/, example: 'quiz mode', run: m => setMode(m[1]) },
++  { phrase: /^go to board page(?: (.+))?$/, example: 'go to board page', run: (m, ctx) => goToBoardPage(ctx, m[1]) },
+   { phrase: 'cancel', example: 'cancel', run: () => (strip.cancel() ? null : 'Nothing to cancel.') },
+   { phrase: 'open settings', example: 'open settings', run: () => { settingsUI.open(onSetting); return 'Settings opened.'; } },
+   { phrase: 'start listening', example: 'start listening', run: () => { startListening(); return null; } },
+@@ -156,6 +159,15 @@
+   if (key === 'speech' && !value) speech.stop();
+ }
+ 
++const pageStrip = document.getElementById('pageStrip');
++pageStrip.onclick = e => {
++  const button = e.target.closest('button[data-page-id]');
++  if (!button || !pageStrip.contains(button)) return;
++  strip.dismissSuggestion('page-selection');
++  const feedback = navigatePage(button.dataset.pageId, ctx);
++  if (typeof feedback === 'string') strip.show(feedback, 'Page');
++};
++
+ document.getElementById('commandForm').onsubmit = e => {
+   e.preventDefault();
+   const input = document.getElementById('commandInput');
+--- a/app/index.html
++++ b/app/index.html
+@@ -21,7 +21,10 @@
+       <button data-mode="quiz">Quiz</button>
+       <button data-mode="whiteboard">Board</button>
+     </nav>
+-    <main id="stage" class="stage" aria-live="polite"></main>
++    <div class="workspace">
++      <main id="stage" class="stage" aria-live="polite"></main>
++      <nav id="pageStrip" class="page-strip" aria-label="Lesson pages"></nav>
++    </div>
+     <aside class="side">
+       <video id="camera" autoplay muted playsinline hidden></video>
+       <p class="muted" id="examples"></p>
+--- a/app/styles.css
++++ b/app/styles.css
+@@ -18,7 +18,12 @@
+ .rail{display:flex;flex-direction:column;gap:6px;padding:14px 10px;border-right:1px solid var(--lav);background:#fafafc}
+ .rail button{border:1px solid transparent;background:none;border-radius:8px;padding:10px 4px;cursor:pointer}
+ .rail button.active{background:var(--sel);color:var(--indigo);border-color:var(--indigo)}
++.workspace{display:grid;grid-template-rows:minmax(0,1fr) auto;min-width:0;min-height:0}
+ .stage{padding:18px;overflow:auto;min-height:0}
++.page-strip{display:flex;align-items:center;gap:8px;overflow-x:auto;padding:10px 18px;border-top:1px solid var(--lav);background:#fff}
++.page-strip .page-strip-label{flex:0 0 auto;color:var(--muted);font-size:13px}
++.page-strip button{flex:0 0 auto;min-height:36px;white-space:nowrap}
++.page-strip button[aria-current="page"]{background:var(--sel);border-color:var(--indigo);color:var(--indigo);font-weight:600}
+ .side{padding:14px;border-left:1px solid var(--lav)}
+ .side video{width:100%;border-radius:8px;transform:scaleX(-1)}
+ .muted{color:var(--muted);font-size:13px}

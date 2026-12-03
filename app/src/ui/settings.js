@@ -71,8 +71,14 @@ export function open(onChange) {
     e.target.textContent = 'Recalibration requested';
   };
   document.getElementById('closeDrawer').onclick = close;
+  window.addEventListener('keydown', onKey);
+}
+
+function onKey(e) {
+  if (e.key === 'Escape') close();
 }
 
 export function close() {
+  window.removeEventListener('keydown', onKey);
   document.getElementById('drawer').hidden = true;
 }

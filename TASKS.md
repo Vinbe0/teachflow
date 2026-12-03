@@ -14,21 +14,21 @@ Each person owns one mode, one recogniser and one shared part. Tick items here w
 
 ## Achmatylla Nassimi: Annotate mode, gaze, fusion
 
-- [ ] WebGazer.js running on the shared webcam (`input/gaze.js`)
-- [ ] Nine-point calibration screen: look at the dot, say "next"
-- [ ] Smooth the gaze samples before they are used
-- [ ] Snap the gaze point to the nearest large object within about 120 px (`core/fusion.js`)
-- [ ] "put that there": move a text block on the slide
-- [ ] Undo for annotations
-- [ ] Collapse the rail and command strip while Annotate mode is active
+- [x] WebGazer.js running on the shared webcam (`input/gaze.js`)
+- [x] Nine-point calibration screen: look at the dot, say "next"
+- [x] Smooth the gaze samples before they are used
+- [x] Snap the gaze point to the nearest large object within about 120 px (`core/fusion.js`)
+- [x] "put that there": move a text block on the slide
+- [x] Undo for annotations
+- [x] Collapse the rail and command strip while Annotate mode is active
 
 ## Ademi Orynbek: Quiz mode, head gestures, settings
 
-- [ ] Face Landmarker from MediaPipe for nod and shake (`input/head.js`)
-- [ ] Nod and "yes" said together count as one answer (already roughly done, needs real testing)
-- [ ] Camera bubble turns amber when the face is lost
-- [ ] Results as a bar chart, saved with the lesson
-- [ ] Settings drawer: gesture sensitivity, gaze dwell time, quiz panel width, large strip text, recalibrate gaze (`ui/settings.js`)
+- [x] Face Landmarker from MediaPipe for nod and shake (`input/head.js`)
+- [x] Nod and "yes" said together count as one answer (already roughly done, needs real testing)
+- [x] Camera bubble turns amber when the face is lost
+- [x] Results as a bar chart, saved with the lesson
+- [x] Settings drawer: gesture sensitivity, gaze dwell time, quiz panel width, large strip text, recalibrate gaze (`ui/settings.js`)
 
 ## Adiyar Malik-Aidar: Voice Whiteboard, speech, feedback
 
