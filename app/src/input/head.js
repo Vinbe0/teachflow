@@ -1,5 +1,6 @@
 // Head gestures for Quiz. Owner: Ademi Orynbek.
-import { emit } from '../core/events.js';
+import { emit, on } from '../core/events.js';
+import { sensitivityScale } from '../ui/settings.js';
 import { createHeadGestureClassifier, faceAngles } from './head-gestures.js';
 import { settings } from '../ui/settings.js';
 
@@ -8,8 +9,28 @@ const SCALES = [1.5, 1.25, 1, 0.8, 0.65];
 const scale = () => SCALES[settings.sensitivity - 1] ?? 1;
 
 const FRAME_INTERVAL_MS = 42, MAX_FRAME_EDGE = 640, FACE_LOST_MS = 450;
+const SPEAKING_MS = 1500, AFTER_SPEECH_MS = 600;
 let keyboardOn = false;
 let session;
+let quietUntil = 0;
+
+// Ignore head movement while speech is being recognised, so a nod is not counted twice.
+on('speech:interim', () => { quietUntil = performance.now() + SPEAKING_MS; });
+on('speech:final', () => { quietUntil = performance.now() + AFTER_SPEECH_MS; });
+
+// Amber ring on the camera bubble, and a status line under it.
+function ring(video, amber) {
+  video.style.boxShadow = amber ? '0 0 0 4px #f5a623' : '';
+}
+
+function status(video, text) {
+  let label = document.getElementById('faceStatus');
+  if (!label) {
+    label = Object.assign(document.createElement('p'), { id: 'faceStatus', className: 'muted' });
+    video.after(label);
+  }
+  if (label.textContent !== text) label.textContent = text;
+}
 
 export function installKeyboard() {
   if (keyboardOn) return;
@@ -28,6 +49,8 @@ export function stop() {
   session = undefined;
   if (current.frame !== undefined) cancelAnimationFrame(current.frame);
   current.worker.terminate();
+  ring(current.video, false);
+  status(current.video, 'Face tracking off.');
 }
 
 export function start(video, getRound) {
@@ -35,17 +58,22 @@ export function start(video, getRound) {
   stop();
   const fail = error => {
     stop();
+    ring(video, true);
+    status(video, `Face tracking failed: ${error?.message || error}`);
     emit('tracking', { source: 'face', ok: false, error });
   };
   try {
     const worker = new Worker(new URL('./face-tracker.worker.js', import.meta.url));
     const current = { video, worker };
     session = current;
-    let classify = createHeadGestureClassifier(scale), round;
+    let classify = createHeadGestureClassifier({ getScale: sensitivityScale }), round;
+    let lastName = '', lastNameAt = -Infinity;
+    status(video, 'Face tracking: loading…');
     let lastVideoTime = -1, lastFrame = -Infinity, lastFace = -Infinity, tracking;
     const report = ok => {
       if (tracking === ok) return;
       tracking = ok;
+      ring(video, !ok);
       emit('tracking', { source: 'face', ok });
     };
     const capture = new OffscreenCanvas(1, 1);
@@ -63,13 +91,24 @@ export function start(video, getRound) {
           lastFace = data.timestamp;
           report(true);
         } else if (data.timestamp - lastFace > FACE_LOST_MS) report(false);
-        const nextRound = getRound();
+        const nextRound = getRound?.();
         if (round !== nextRound) {
-          classify = createHeadGestureClassifier(scale);
+          classify = createHeadGestureClassifier({ getScale: sensitivityScale });
           round = nextRound;
         }
-        const name = round == null ? undefined : classify(angles, data.timestamp);
-        if (name) emit('head', { name });
+        const quiet = performance.now() < quietUntil;
+        // passing null clears the movement collected so far
+        const name = round == null ? undefined : classify(quiet ? null : angles, data.timestamp);
+        if (name) {
+          lastName = name;
+          lastNameAt = data.timestamp;
+          emit('head', { name });
+        }
+        status(video, !tracking ? 'No face found.'
+          : round == null ? 'Face found. Waiting for a question.'
+          : quiet ? 'Face found. Paused while speech is heard.'
+          : data.timestamp - lastNameAt < 2000 ? `Face found. Detected: ${lastName}.`
+          : 'Face found. Nod or shake.');
       } else if (data.type === 'ready') report(false);
       if (session === current) current.frame = requestAnimationFrame(captureFrame);
     };

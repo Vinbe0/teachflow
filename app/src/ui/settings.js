@@ -1,9 +1,7 @@
 // Settings drawer: switch each input on or off, saved per laptop.
 // Owner: Ademi Orynbek.
-// Settings read by other modules: sensitivity (1-5), gazeDwell (ms).
-// Emits: gaze:recalibrate when the button is pressed.
+// Other modules read: sensitivityScale() (head and hand gestures) and settings.gazeDwell (ms).
 // TODO(Ademi): teacher profiles.
-import { emit } from '../core/events.js';
 
 const KEY = 'teachflow-settings';
 export const settings = Object.assign({
@@ -13,6 +11,10 @@ export const settings = Object.assign({
   quizWidth: null,  // px; null keeps the width from the stylesheet
   largeStrip: false,
 }, load());
+
+// What gesture thresholds are multiplied by, for sensitivity 1 to 5.
+const SCALES = [1.5, 1.25, 1, 0.8, 0.65];
+export const sensitivityScale = () => SCALES[settings.sensitivity - 1] ?? 1;
 
 function load() {
   try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; }
@@ -40,6 +42,10 @@ function apply() {
   if (settings.quizWidth) document.body.style.setProperty('--quiz-width', `${settings.quizWidth}px`);
 }
 
+if (typeof document !== 'undefined') { // not there when tests import this file in Node
+  document.head.append(Object.assign(document.createElement('style'), { textContent: CSS }));
+  apply();
+}
 apply();
 
 export function open(onChange) {
@@ -60,6 +66,12 @@ export function open(onChange) {
     settings[k] = slider ? Number(e.target.value) : e.target.checked;
     if (slider) drawer.querySelector(`[data-out="${k}"]`).textContent = `${settings[k]}${slider[6]}`;
     save(); apply(); onChange?.(k, settings[k]);
+  };
+  document.getElementById('recalibrate').onclick = async () => {
+    close();
+    // loaded on demand because gaze.js itself imports this file
+    const { calibrate } = await import('../input/gaze.js');
+    calibrate();
   };
   document.getElementById('recalibrate').onclick = () => { close(); emit('gaze:recalibrate'); };
   document.getElementById('closeDrawer').onclick = close;
