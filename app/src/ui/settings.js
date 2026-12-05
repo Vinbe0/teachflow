@@ -1,10 +1,18 @@
 // Settings drawer: switch each input on or off, saved per laptop.
 // Owner: Ademi Orynbek.
-// TODO(Ademi): gesture sensitivity and gaze dwell sliders, quiz panel width,
-// large command-strip text, "recalibrate gaze" button, teacher profiles.
+// Settings read by other modules: sensitivity (1-5), gazeDwell (ms).
+// Emits: gaze:recalibrate when the button is pressed.
+// TODO(Ademi): teacher profiles.
+import { emit } from '../core/events.js';
 
 const KEY = 'teachflow-settings';
-export const settings = Object.assign({ speech: true, hands: true, head: true, gaze: true }, load());
+export const settings = Object.assign({
+  speech: true, hands: true, head: true, gaze: true,
+  sensitivity: 3,   // 1 = needs big movements, 5 = reacts to small ones
+  gazeDwell: 800,   // ms the gaze must rest on a target
+  quizWidth: null,  // px; null keeps the width from the stylesheet
+  largeStrip: false,
+}, load());
 
 function load() {
   try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; }
@@ -14,13 +22,46 @@ function save() {
   try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch { /* private window */ }
 }
 
-const rows = [['speech', 'Voice commands'], ['hands', 'Hand gestures'], ['head', 'Head gestures (quiz)'], ['gaze', 'Gaze pointing']];
+const rows = [['speech', 'Voice commands'], ['hands', 'Hand gestures'], ['head', 'Head gestures (quiz)'], ['gaze', 'Gaze pointing'], ['largeStrip', 'Large command-strip text']];
+
+// key, label, min, max, step, value shown while unset, unit
+const sliders = [
+  ['sensitivity', 'Gesture sensitivity', 1, 5, 1, 3, ''],
+  ['gazeDwell', 'Gaze dwell time', 300, 2000, 100, 800, ' ms'],
+  ['quizWidth', 'Quiz panel width', 200, 520, 20, 300, ' px'],
+];
+
+
+
+// Puts the visual settings on the page. Runs at start-up and after every change.
+function apply() {
+  document.body.classList.toggle('large-strip', !!settings.largeStrip);
+  document.body.classList.toggle('custom-quiz-width', !!settings.quizWidth);
+  if (settings.quizWidth) document.body.style.setProperty('--quiz-width', `${settings.quizWidth}px`);
+}
+
+apply();
 
 export function open(onChange) {
   const drawer = document.getElementById('drawer');
-  drawer.innerHTML = `<h2>Settings</h2>${rows.map(([k, label]) => `<label class="row"><span>${label}</span><input type="checkbox" data-k="${k}" ${settings[k] ? 'checked' : ''}></label>`).join('')}<button class="btn primary" id="closeDrawer">Back to lesson</button>`;
+  const toggles = rows.map(([k, label]) => `<label class="row"><span>${label}</span><input type="checkbox" data-k="${k}" ${settings[k] ? 'checked' : ''}></label>`);
+  const ranges = sliders.map(([k, label, min, max, step, unset, unit]) => {
+    const value = settings[k] ?? unset;
+    return `<label class="row"><span>${label}: <output data-out="${k}">${value}${unit}</output></span><input type="range" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${value}"></label>`;
+  });
+  drawer.innerHTML = `<h2>Settings</h2>${toggles.join('')}${ranges.join('')}<button class="btn" id="recalibrate">Recalibrate gaze</button> <button class="btn primary" id="closeDrawer">Back to lesson</button>`;
   drawer.hidden = false;
-  drawer.onchange = e => { const k = e.target.dataset.k; if (!k) return; settings[k] = e.target.checked; save(); onChange?.(k, settings[k]); };
+
+  drawer.oninput = drawer.onchange = e => {   // sliders report on input, checkboxes on change
+    const k = e.target.dataset.k;
+    if (!k) return;
+    const slider = sliders.find(s => s[0] === k);
+    if (!slider && e.type === 'input') return;   // a checkbox fires both; count it once
+    settings[k] = slider ? Number(e.target.value) : e.target.checked;
+    if (slider) drawer.querySelector(`[data-out="${k}"]`).textContent = `${settings[k]}${slider[6]}`;
+    save(); apply(); onChange?.(k, settings[k]);
+  };
+  document.getElementById('recalibrate').onclick = () => { close(); emit('gaze:recalibrate'); };
   document.getElementById('closeDrawer').onclick = close;
   window.addEventListener('keydown', onKey);
 }

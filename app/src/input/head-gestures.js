@@ -31,7 +31,8 @@ function completedMotion(samples, axis, otherAxis, threshold) {
   return best;
 }
 
-export function createHeadGestureClassifier() {
+// scale() multiplies the movement needed: below 1 reacts to smaller nods and shakes.
+export function createHeadGestureClassifier(scale = () => 1) {
   let samples = [], lastGesture = -Infinity;
   return (angles, time) => {
     if (!angles) {
@@ -47,8 +48,8 @@ export function createHeadGestureClassifier() {
     const smooth = axis => previous ? previous[axis] * 0.35 + angles[axis] * 0.65 : angles[axis];
     samples.push({ pitch: smooth('pitch'), yaw: smooth('yaw'), time });
     samples = samples.filter(sample => time - sample.time <= WINDOW_MS);
-    const nod = completedMotion(samples, 'pitch', 'yaw', 8);
-    const shake = completedMotion(samples, 'yaw', 'pitch', 11);
+    const nod = completedMotion(samples, 'pitch', 'yaw', 8 * scale());
+    const shake = completedMotion(samples, 'yaw', 'pitch', 11 * scale());
     if (nod || shake) {
       samples = [];
       lastGesture = time;

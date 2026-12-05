@@ -211,6 +211,7 @@ on('tracking', event => {
   if (event.source === 'hands' && event.error) {
     strip.show('Hand tracking is unavailable. Arrow keys and P still work.', 'Hands');
   }
+  if (event.source === 'face') video.classList.toggle('face-lost', !event.ok);
   if (event.source === 'face' && state.mode === 'quiz') {
     state.faceTracking = event.error ? 'unavailable' : event.ok ? 'ready' : 'searching';
     renderStage();
@@ -305,6 +306,7 @@ function syncHeadTracking() {
     head.start(video, () => quizState.collecting ? quizState.round : null);
   } else {
     head.stop();
+    video.classList.toggle('face-lost', false);
     state.faceTracking = settings.head ? 'off' : 'disabled';
   }
 }
