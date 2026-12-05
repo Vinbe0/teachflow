@@ -201,6 +201,8 @@ on('speech:final', e => settings.speech && handle(e.text, 'speech', e.words, { c
 on('gesture', e => {
   if (!settings.hands) return;
   if (e.name === 'open-palm') return handle('cancel', 'gesture');
+  // Pinch is an optional "yes" for a "Did you mean …?" question.
+  if (e.name === 'pinch') { if (strip.hasSuggestion()) strip.answerSuggestion(true); return; }
   // Raising a hand to cancel can look like a swipe before the palm hold completes.
   if (!e.simulated && strip.hasPending()) return;
   if (!['present', 'annotate'].includes(state.mode)) return;
