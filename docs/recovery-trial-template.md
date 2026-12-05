@@ -32,6 +32,6 @@
 | Observations and participant comments | |
 | Missing data or protocol deviations | |
 
-Timing definitions: cancellation is wrong preview request → user cancellation; reselection is cancellation/undo → first deliberate intended-object selection; total recovery is wrong preview request → successful corrected commitment, including its 1.5-second pending window. These are instrument-request times, not measured screen-paint times. See `phase-5-usability-protocol.md` for the complete procedure.
+Timing definitions: cancellation is wrong preview request → user cancellation; reselection is cancellation/undo → first deliberate intended-object selection; total recovery is wrong preview request → successful corrected commitment, including its 5-second pending window. These are instrument-request times, not measured screen-paint times. See `phase-5-usability-protocol.md` for the complete procedure.
 
 For a failed cancellation followed by successful undo, record cancellation failure and the actual undo path separately. For simulated inputs, label the simulation even when an actual participant operated the controls. Do not describe a pointer condition as real eye tracking.

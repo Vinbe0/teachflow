@@ -1,5 +1,6 @@
 // Controlled fixture UI. Owner: Adiyar Malik-Aidar. No production mode registration.
 import { createRecovery } from '../../app/src/core/recovery.js';
+import { CANCEL_MS } from '../../app/src/core/lifecycle.js';
 import * as speech from '../../app/src/input/speech.js';
 import { on } from '../../app/src/core/events.js';
 
@@ -43,7 +44,7 @@ function render(state) {
   if (state.pending && state.action.commandId !== lastPending) {
     const bar = $('countdown').firstElementChild;
     bar.style.transition = 'none'; bar.style.width = '100%';
-    requestAnimationFrame(() => { if (!recovery.getState().pending) return; bar.style.transition = 'width 1500ms linear'; bar.style.width = '0%'; });
+    requestAnimationFrame(() => { if (!recovery.getState().pending) return; bar.style.transition = `width ${CANCEL_MS}ms linear`; bar.style.width = '0%'; });
     lastPending = state.action.commandId;
   }
   const trial = state.trial;
