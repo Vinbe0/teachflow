@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1760" height="940" viewBox="-70 -10 1760 940" font-family="Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#555"/></marker>
+  </defs>
+  <rect x="-70" y="-10" width="1760" height="940" fill="#fff"/>
+  <!-- stage container -->
+  <rect x="380" y="60" width="840" height="560" rx="18" fill="#f4f4fb" stroke="#6965db" stroke-width="3"/>
+  <text x="800" y="100" text-anchor="middle" font-size="30" font-weight="bold" fill="#1b1b1f">Stage (one screen for the whole lesson)</text>
+  <text x="800" y="134" text-anchor="middle" font-size="20" fill="#555">top bar · mode rail · stage · page strip · side panel · command strip</text>
+  <!-- modes -->
+  <g font-size="26" font-weight="bold" text-anchor="middle">
+    <rect x="430" y="170" width="340" height="150" rx="14" fill="#fff" stroke="#6965db" stroke-width="2"/>
+    <text x="600" y="235">Present</text><text x="600" y="268" font-size="18" font-weight="normal" fill="#555">slides, swipe / "next slide"</text>
+    <rect x="830" y="170" width="340" height="150" rx="14" fill="#fff" stroke="#6965db" stroke-width="2"/>
+    <text x="1000" y="235">Annotate</text><text x="1000" y="268" font-size="18" font-weight="normal" fill="#555">gaze + speech marks</text>
+    <rect x="430" y="420" width="340" height="150" rx="14" fill="#fff" stroke="#6965db" stroke-width="2"/>
+    <text x="600" y="485">Quiz</text><text x="600" y="518" font-size="18" font-weight="normal" fill="#555">panel beside the slide</text>
+    <rect x="830" y="420" width="340" height="150" rx="14" fill="#fff" stroke="#6965db" stroke-width="2"/>
+    <text x="1000" y="485">Whiteboard</text><text x="1000" y="518" font-size="18" font-weight="normal" fill="#555">board page in the deck</text>
+  </g>
+  <text x="800" y="385" text-anchor="middle" font-size="19" fill="#6965db">any mode → any mode in one step: "&lt;name&gt; mode" or a rail button</text>
+  <!-- overlays -->
+  <g font-size="22" text-anchor="middle">
+    <rect x="-40" y="200" width="270" height="120" rx="14" fill="#fff8ec" stroke="#925500" stroke-width="2"/>
+    <text x="95" y="250" font-weight="bold">Calibration screen</text><text x="95" y="282" font-size="17" fill="#555">9 dots + 4 accuracy checks</text>
+    <rect x="-40" y="420" width="270" height="120" rx="14" fill="#fff8ec" stroke="#925500" stroke-width="2"/>
+    <text x="95" y="470" font-weight="bold">PDF file chooser</text><text x="95" y="502" font-size="17" fill="#555">replaces the sample lesson</text>
+    <rect x="1370" y="200" width="270" height="120" rx="14" fill="#fff8ec" stroke="#925500" stroke-width="2"/>
+    <text x="1505" y="250" font-weight="bold">Settings drawer</text><text x="1505" y="282" font-size="17" fill="#555">slides over the right side</text>
+    <rect x="1370" y="420" width="270" height="120" rx="14" fill="#fff8ec" stroke="#925500" stroke-width="2"/>
+    <text x="1505" y="470" font-weight="bold">"Did you mean…?"</text><text x="1505" y="502" font-size="17" fill="#555">inside the command strip</text>
+  </g>
+  <g stroke="#555" stroke-width="2.5" fill="none" marker-end="url(#a)" marker-start="url(#a)">
+    <line x1="230" y1="260" x2="378" y2="260"/>
+    <line x1="230" y1="480" x2="378" y2="480"/>
+    <line x1="1222" y1="260" x2="1368" y2="260"/>
+    <line x1="1222" y1="480" x2="1368" y2="480"/>
+  </g>
+  <g font-size="16" fill="#333" text-anchor="middle">
+    <text x="304" y="236">"calibrate gaze"</text><text x="304" y="292">Esc / done</text>
+    <text x="304" y="456">Open PDF</text>
+    <text x="1296" y="236">"open settings"</text><text x="1296" y="292">Esc / Back</text>
+    <text x="1296" y="456">unsure command</text><text x="1296" y="512">yes · nod · pinch</text>
+  </g>
+  <!-- legend / page strip -->
+  <rect x="380" y="680" width="840" height="150" rx="14" fill="#fff" stroke="#bbb" stroke-width="2"/>
+  <text x="800" y="720" text-anchor="middle" font-size="22" font-weight="bold">Page strip under the stage</text>
+  <g font-size="19" text-anchor="middle">
+    <rect x="420" y="745" width="150" height="50" rx="8" fill="#fff" stroke="#999"/><text x="495" y="777">Slide 1</text>
+    <rect x="590" y="745" width="150" height="50" rx="8" fill="#e0dfff" stroke="#6965db"/><text x="665" y="777">Slide 2</text>
+    <rect x="760" y="745" width="150" height="50" rx="8" fill="#fff" stroke="#999" stroke-dasharray="6 4"/><text x="835" y="777">Board 1</text>
+    <rect x="930" y="745" width="150" height="50" rx="8" fill="#fff" stroke="#999"/><text x="1005" y="777">Slide 3</text>
+  </g>
+  <text x="800" y="860" text-anchor="middle" font-size="17" fill="#555">a board page is inserted right after the slide it was opened from; "go to slide N" and "go to board page" jump directly</text>
+</svg>
