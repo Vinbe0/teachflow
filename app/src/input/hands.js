@@ -2,6 +2,7 @@
 // Owner: Nurassyl Mauletkali.
 import { emit } from '../core/events.js';
 import { createHandGestureClassifier } from './hand-gestures.js';
+import { sensitivityScale } from '../ui/settings.js';
 
 const FRAME_INTERVAL_MS = 33;
 const KEY_GESTURES = new Map([
@@ -44,7 +45,7 @@ export function start(video) {
 
 function track(current) {
   const { video } = current;
-  const classify = createHandGestureClassifier();
+  const classify = createHandGestureClassifier({ getScale: sensitivityScale });
   let lastVideoTime = -1;
   let lastFrame = -Infinity;
   let capture;
