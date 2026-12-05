@@ -4,13 +4,13 @@ Each person owns one mode, one recogniser and one shared part. Tick items here w
 
 ## Nurassyl Mauletkali: Present mode, hand gestures, integration
 
-- [ ] Hand Landmarker from MediaPipe running on the webcam stream (`input/hands.js`)
-- [ ] Swipe left / right changes the slide
-- [ ] Open palm held for about 0.6 s cancels the pending command
-- [ ] Pinch as an optional "confirm"
-- [ ] Load a real PDF lesson with pdf.js (`core/slides.js`) and mark large regions as gaze targets
-- [ ] "go to slide 5"
-- [ ] Integration: one shared camera stream for hands, face and gaze; keep `main` working after each merge
+- [x] Hand Landmarker from MediaPipe running on the webcam stream (`input/hands.js`)
+- [x] Swipe left / right changes the slide
+- [x] Open palm held for about 0.6 s cancels the pending command
+- [x] Pinch as an optional "confirm"
+- [x] Load a real PDF lesson with pdf.js (`core/slides.js`) and mark large regions as gaze targets
+- [x] "go to slide 5"
+- [x] Integration: one shared camera stream for hands, face and gaze; keep `main` working after each merge
 
 ## Achmatylla Nassimi: Annotate mode, gaze, fusion
 
@@ -32,11 +32,11 @@ Each person owns one mode, one recogniser and one shared part. Tick items here w
 
 ## Adiyar Malik-Aidar: Voice Whiteboard, speech, feedback
 
-- [ ] Restart speech recognition when the browser ends a session; "stop listening" / "start listening" (`input/speech.js`)
-- [ ] Only text that matches a command runs; normal teaching speech is ignored
-- [ ] Whiteboard: circle and rectangle with sizes, y = 2x + 1, "label the vertex", "make it red", "zoom out" (`modes/whiteboard.js`)
-- [ ] Page strip under the stage that shows board pages between slides; "go to board page"
-- [ ] Low-confidence results ask "Did you mean ...?" (`core/commands.js`, `core/strip.js`; basic version works)
+- [x] Restart speech recognition when the browser ends a session; "stop listening" / "start listening" (`input/speech.js`)
+- [x] Only text that matches a command runs; normal teaching speech is ignored
+- [x] Whiteboard: circle and rectangle with sizes, y = 2x + 1, "label the vertex", "make it red", "zoom out" (`modes/whiteboard.js`)
+- [x] Page strip under the stage that shows board pages between slides; "go to board page"
+- [x] Low-confidence results ask "Did you mean ...?" (`core/commands.js`, `core/strip.js`; basic version works)
 
 ## Together
 

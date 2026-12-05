@@ -2,6 +2,11 @@
 import { emit, on } from '../core/events.js';
 import { sensitivityScale } from '../ui/settings.js';
 import { createHeadGestureClassifier, faceAngles } from './head-gestures.js';
+import { settings } from '../ui/settings.js';
+
+// gesture sensitivity 1-5 from the settings drawer; 3 keeps the default thresholds
+const SCALES = [1.5, 1.25, 1, 0.8, 0.65];
+const scale = () => SCALES[settings.sensitivity - 1] ?? 1;
 
 const FRAME_INTERVAL_MS = 42, MAX_FRAME_EDGE = 640, FACE_LOST_MS = 450;
 const SPEAKING_MS = 1500, AFTER_SPEECH_MS = 600;

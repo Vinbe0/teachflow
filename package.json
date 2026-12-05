@@ -1,0 +1,9 @@
+{
+  "name": "teachflow",
+  "private": true,
+  "description": "No dependencies and no build step: this file only names the test commands.",
+  "scripts": {
+    "test": "node --experimental-vm-modules --test tests/*.test.mjs",
+    "check": "node --experimental-vm-modules tests/check-syntax.mjs"
+  }
+}

@@ -8,7 +8,7 @@
 //    camera stream the app already opened (#camera) and shows the nine-point screen.
 //  - WebGazer keeps the calibration in the browser; we remember in localStorage that this
 //    laptop is calibrated, so next time eye tracking starts as soon as the camera is on.
-import { emit } from '../core/events.js';
+import { emit, on } from '../core/events.js';
 import { register } from '../core/commands.js';
 import { show } from '../core/strip.js';
 import { settings } from '../ui/settings.js';
@@ -221,6 +221,8 @@ register('global', [
   { phrase: /^next$/, run: () => (calibration.isOpen() ? (calibration.next(), null) : 'Say "next slide" to change the slide.') },
   { phrase: /^(stop|skip) calibration$/, run: () => (calibration.isOpen() ? (calibration.close(), null) : 'No calibration is running.') },
 ]);
+
+on('gaze:recalibrate', () => calibrate());   // the button in the settings drawer
 
 export function start() {
   // the mouse stands in for gaze; like a real tracker it reports ~10 times a second even when still

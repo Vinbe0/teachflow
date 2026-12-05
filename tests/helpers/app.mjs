@@ -45,7 +45,7 @@ export async function createApp({ sourceOverrides = {}, SpeechRecognition, webki
   });
   const ids = Object.fromEntries([
     'stage', 'modeName', 'examples', 'heard', 'chip', 'suggest', 'cancelBar', 'commandForm',
-    'commandInput', 'micBtn', 'settingsBtn', 'suggestYes', 'suggestNo', 'cameraBtn', 'camera', 'drawer', 'closeDrawer', 'pageStrip',
+    'commandInput', 'micBtn', 'settingsBtn', 'suggestYes', 'suggestNo', 'cameraBtn', 'camera', 'drawer', 'closeDrawer', 'recalibrate', 'pageStrip',
   ].map(id => [id, makeElement()]));
   const modes = ['present', 'annotate', 'quiz', 'whiteboard'].map(mode => ({ ...makeElement(), dataset: { mode } }));
   let target = null;
@@ -54,7 +54,7 @@ export async function createApp({ sourceOverrides = {}, SpeechRecognition, webki
   ids.stage.querySelectorAll = () => targets;
   const document = {
     getElementById: id => ids[id], querySelectorAll: () => modes,
-    elementFromPoint: () => target, body: { dataset: {} }, activeElement: null,
+    elementFromPoint: () => target, body: { dataset: {}, classList: { toggle() {} }, style: { setProperty() {} } }, activeElement: null,
   };
   // Model native page buttons only; the browser checks exercise real DOM/focus/layout.
   let pageMarkup = '', pageButtons = [];

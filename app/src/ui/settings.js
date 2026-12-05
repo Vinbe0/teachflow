@@ -33,12 +33,7 @@ const sliders = [
   ['quizWidth', 'Quiz panel width', 200, 520, 20, 300, ' px'],
 ];
 
-const CSS = `
-body.large-strip .strip-text, body.large-strip .strip-text * { font-size: 1.5rem; }
-@media (min-width: 900px) {
-  body.custom-quiz-width .with-panel { display: grid; grid-template-columns: minmax(0, 1fr) var(--quiz-width); }
-  body.custom-quiz-width .with-panel .quiz-panel { width: auto; min-width: 0; max-width: none; }
-}`;
+
 
 // Puts the visual settings on the page. Runs at start-up and after every change.
 function apply() {
@@ -51,6 +46,7 @@ if (typeof document !== 'undefined') { // not there when tests import this file 
   document.head.append(Object.assign(document.createElement('style'), { textContent: CSS }));
   apply();
 }
+apply();
 
 export function open(onChange) {
   const drawer = document.getElementById('drawer');
@@ -61,11 +57,12 @@ export function open(onChange) {
   });
   drawer.innerHTML = `<h2>Settings</h2>${toggles.join('')}${ranges.join('')}<button class="btn" id="recalibrate">Recalibrate gaze</button> <button class="btn primary" id="closeDrawer">Back to lesson</button>`;
   drawer.hidden = false;
-  drawer.onchange = null;
-  drawer.oninput = e => {
+
+  drawer.oninput = drawer.onchange = e => {   // sliders report on input, checkboxes on change
     const k = e.target.dataset.k;
     if (!k) return;
     const slider = sliders.find(s => s[0] === k);
+    if (!slider && e.type === 'input') return;   // a checkbox fires both; count it once
     settings[k] = slider ? Number(e.target.value) : e.target.checked;
     if (slider) drawer.querySelector(`[data-out="${k}"]`).textContent = `${settings[k]}${slider[6]}`;
     save(); apply(); onChange?.(k, settings[k]);
@@ -76,6 +73,7 @@ export function open(onChange) {
     const { calibrate } = await import('../input/gaze.js');
     calibrate();
   };
+  document.getElementById('recalibrate').onclick = () => { close(); emit('gaze:recalibrate'); };
   document.getElementById('closeDrawer').onclick = close;
   window.addEventListener('keydown', onKey);
 }

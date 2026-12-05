@@ -120,21 +120,6 @@ register('global', [
   { phrase: 'resume listening', example: 'resume listening', run: () => { if (settings.speech) speech.resume(); else startListening(); return null; } },
 ]);
 
-// Speech recognition often mishears a lone "no", so accept close variants and repeats.
-function answerWord(text) {
-  const words = text.toLowerCase().replace(/[^a-z ]/g, ' ').split(' ').filter(Boolean);
-  const all = re => words.length > 0 && words.every(w => re.test(w));
-  if (all(/^(yes|yeah|yep)$/)) return 'yes';
-  if (all(/^(no|nope|nah|noh|know|now)$/)) return 'no';
-  return null;
-}
-
-function handle(text, source = 'typed', words = null) {
-  ctx.lastWords = words || text.split(/\s+/).map(word => ({ word, t: performance.now() }));
-  const said = answerWord(text);
-  if (strip.hasSuggestion() && said) { strip.answerSuggestion(said === 'yes'); return; }
-  if (state.mode === 'quiz' && said) { emit('command', { text, source, ok: true }); vote(said, ctx); return; }
-  const { cmd, m, suggestion } = find(state.mode, text);
 function startListening() {
   if (!settings.speech) return strip.show('Speech is disabled in Settings. Enable it before starting the microphone.', 'Disabled');
   return speech.start();
@@ -209,16 +194,6 @@ function handle(text, source = 'typed', words = null, recognition = {}) {
 }
 
 // ---- inputs
-on('speech:interim', e => strip.show(e.text, 'Listening'));
-on('speech:final', e => {
-  if (!settings.speech) return;
-  // In quiz mode, if a single word was not heard as yes or no, try the recogniser's other guesses.
-  if (state.mode === 'quiz' && !answerWord(e.text) && !/\s/.test(e.text)) {
-    const guess = e.alternatives?.find(answerWord);
-    if (guess) return handle(guess, 'speech');
-  }
-  handle(e.text, 'speech', e.words);
-});
 on('speech:interim', e => {
   if (plan(state.mode, e.text, { source: 'speech' }).kind !== 'ignore') strip.show(e.text, 'Listening');
 });
@@ -226,6 +201,8 @@ on('speech:final', e => settings.speech && handle(e.text, 'speech', e.words, { c
 on('gesture', e => {
   if (!settings.hands) return;
   if (e.name === 'open-palm') return handle('cancel', 'gesture');
+  // Pinch is an optional "yes" for a "Did you mean …?" question.
+  if (e.name === 'pinch') { if (strip.hasSuggestion()) strip.answerSuggestion(true); return; }
   // Raising a hand to cancel can look like a swipe before the palm hold completes.
   if (!e.simulated && strip.hasPending()) return;
   if (!['present', 'annotate'].includes(state.mode)) return;
@@ -236,6 +213,7 @@ on('tracking', event => {
   if (event.source === 'hands' && event.error) {
     strip.show('Hand tracking is unavailable. Arrow keys and P still work.', 'Hands');
   }
+  if (event.source === 'face') video.classList.toggle('face-lost', !event.ok);
   if (event.source === 'face' && state.mode === 'quiz') {
     state.faceTracking = event.error ? 'unavailable' : event.ok ? 'ready' : 'searching';
     renderStage();
@@ -245,12 +223,6 @@ on('head', e => {
   if (!e.simulated && !settings.head) return;
   if (strip.hasSuggestion()) return strip.answerSuggestion(e.name === 'nod');
   if (state.mode === 'quiz') vote(e.name === 'nod' ? 'yes' : 'no', ctx);
-});
-
-// amber ring on the camera bubble while no face is found
-on('tracking', e => {
-  if (e.source !== 'face') return;
-  document.getElementById('camera').style.boxShadow = e.ok ? '' : '0 0 0 4px #f5a623';
 });
 
 function onSetting(key, value) {
@@ -294,7 +266,7 @@ async function importLesson(file) {
   const previous = state.lesson;
   strip.cancel(true);
   annotate.resetLesson?.();
-  Object.assign(state, { lesson, slide: 0, annotations: [], pointOrder: {}, boards: [], board: null });
+  Object.assign(state, { lesson, lessonName: file.name, slide: 0, annotations: [], pointOrder: {}, boards: [], board: null });
   if (state.mode === 'present') render();
   else setMode('present');
   if (previous) void previous.destroy().catch(() => {});
@@ -336,6 +308,7 @@ function syncHeadTracking() {
     head.start(video, () => quizState.collecting ? quizState.round : null);
   } else {
     head.stop();
+    video.classList.toggle('face-lost', false);
     state.faceTracking = settings.head ? 'off' : 'disabled';
   }
 }
