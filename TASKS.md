@@ -7,7 +7,7 @@ Each person owns one mode, one recogniser and one shared part. Tick items here w
 - [x] Hand Landmarker from MediaPipe running on the webcam stream (`input/hands.js`)
 - [x] Swipe left / right changes the slide
 - [x] Open palm held for about 0.6 s cancels the pending command
-- [ ] Pinch as an optional "confirm"
+- [x] Pinch as an optional "confirm"
 - [x] Load a real PDF lesson with pdf.js (`core/slides.js`) and mark large regions as gaze targets
 - [x] "go to slide 5"
 - [x] Integration: one shared camera stream for hands, face and gaze; keep `main` working after each merge
