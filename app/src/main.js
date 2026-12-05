@@ -201,6 +201,8 @@ on('speech:final', e => settings.speech && handle(e.text, 'speech', e.words, { c
 on('gesture', e => {
   if (!settings.hands) return;
   if (e.name === 'open-palm') return handle('cancel', 'gesture');
+  // Pinch is an optional "yes" for a "Did you mean …?" question.
+  if (e.name === 'pinch') { if (strip.hasSuggestion()) strip.answerSuggestion(true); return; }
   // Raising a hand to cancel can look like a swipe before the palm hold completes.
   if (!e.simulated && strip.hasPending()) return;
   if (!['present', 'annotate'].includes(state.mode)) return;
@@ -211,6 +213,7 @@ on('tracking', event => {
   if (event.source === 'hands' && event.error) {
     strip.show('Hand tracking is unavailable. Arrow keys and P still work.', 'Hands');
   }
+  if (event.source === 'face') video.classList.toggle('face-lost', !event.ok);
   if (event.source === 'face' && state.mode === 'quiz') {
     state.faceTracking = event.error ? 'unavailable' : event.ok ? 'ready' : 'searching';
     renderStage();
@@ -263,7 +266,7 @@ async function importLesson(file) {
   const previous = state.lesson;
   strip.cancel(true);
   annotate.resetLesson?.();
-  Object.assign(state, { lesson, slide: 0, annotations: [], pointOrder: {}, boards: [], board: null });
+  Object.assign(state, { lesson, lessonName: file.name, slide: 0, annotations: [], pointOrder: {}, boards: [], board: null });
   if (state.mode === 'present') render();
   else setMode('present');
   if (previous) void previous.destroy().catch(() => {});
@@ -305,6 +308,7 @@ function syncHeadTracking() {
     head.start(video, () => quizState.collecting ? quizState.round : null);
   } else {
     head.stop();
+    video.classList.toggle('face-lost', false);
     state.faceTracking = settings.head ? 'off' : 'disabled';
   }
 }

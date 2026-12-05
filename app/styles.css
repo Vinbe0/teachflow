@@ -25,7 +25,11 @@ button,input{font:inherit}
 .page-strip button{flex:0 0 auto;min-height:36px;white-space:nowrap}
 .page-strip button[aria-current="page"]{background:var(--sel);border-color:var(--indigo);color:var(--indigo);font-weight:600}
 .side{padding:14px;border-left:1px solid var(--lav)}
-.side video{width:100%;border-radius:8px;transform:scaleX(-1)}
+.side video{width:100%;border-radius:8px;transform:scaleX(-1);transition:box-shadow .2s}
+.side video.face-lost{box-shadow:0 0 0 4px #f5a623}
+/* settings drawer: large command-strip text and a custom quiz panel width */
+body.large-strip .strip-text,body.large-strip .strip-text *{font-size:1.5rem}
+@media (min-width:900px){body.custom-quiz-width .with-panel{grid-template-columns:minmax(0,1fr) var(--quiz-width)}body.custom-quiz-width .with-panel .quiz-panel{width:auto;min-width:0;max-width:none}}
 .muted{color:var(--muted);font-size:13px}
 .slide{border:1px solid var(--lav);border-radius:8px;padding:28px 34px;height:100%;min-height:320px}
 .kicker{color:var(--indigo);font-weight:600;margin:0}
@@ -42,6 +46,7 @@ button,input{font:inherit}
 .mark-blue{color:var(--blue)}.mark-red{color:var(--red)}.mark-green{color:var(--green)}
 svg.mark-blue .supply,svg.mark-blue .demand{stroke:var(--blue)}svg.mark-red .supply,svg.mark-red .demand{stroke:var(--red)}svg.mark-green .supply,svg.mark-green .demand{stroke:var(--green)}
 .with-panel{display:grid;grid-template-columns:1fr 300px;gap:14px;height:100%}
+.quiz-history{margin:4px 0 0;padding-left:18px;color:var(--muted);font-size:13px}
 .quiz-panel{border:1px solid var(--hair);border-radius:8px;padding:18px;box-shadow:0 1px 4px #0000001f}
 .bar{height:10px;background:var(--lav);border-radius:6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--indigo)}.bar.no i{background:var(--red)}
 body[data-mode="whiteboard"] .stage{padding:0}

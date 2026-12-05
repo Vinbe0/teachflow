@@ -142,3 +142,35 @@ test('permission denial leaves the camera available for a later retry', async ()
   assert.strictEqual(await camera.start(), stream);
   assert.equal(camera.active, true);
 });
+
+// thumb tip (4) and index tip (8) `gap` apart on a hand whose wrist-to-knuckle size is 0.2
+function pinchHand(gap, x = 0.5, y = 0.6) {
+  const points = Array.from({ length: 21 }, (_, i) => ({ x: x + (i % 5) * 0.03, y: y - 0.1, z: 0 }));
+  points[0] = { x, y, z: 0 };
+  points[9] = { x, y: y - 0.2, z: 0 };
+  points[4] = { x: x - gap / 2, y: y - 0.25, z: 0 };
+  points[8] = { x: x + gap / 2, y: y - 0.25, z: 0 };
+  return points;
+}
+
+test('a held pinch is reported once and re-arms only after the fingers open', () => {
+  const update = createHandGestureClassifier();
+  assert.equal(update(pinchHand(0.2), 0), null);         // apart
+  assert.equal(update(pinchHand(0.02), 40), null);       // closing
+  assert.equal(update(pinchHand(0.02), 120), null);      // not held long enough yet
+  assert.equal(update(pinchHand(0.02), 200), 'pinch');
+  assert.equal(update(pinchHand(0.02), 400), null);      // still held: no repeat
+  assert.equal(update(pinchHand(0.07), 440), null);      // in the gap: still latched
+  assert.equal(update(pinchHand(0.02), 480), null);
+  assert.equal(update(pinchHand(0.2), 520), null);       // opened
+  assert.equal(update(pinchHand(0.02), 560), null);
+  assert.equal(update(pinchHand(0.02), 720), 'pinch');
+});
+
+test('a brief touch of thumb and index is not a pinch', () => {
+  const update = createHandGestureClassifier();
+  assert.equal(update(pinchHand(0.02), 0), null);
+  assert.equal(update(pinchHand(0.02), 80), null);
+  assert.equal(update(pinchHand(0.2), 120), null);
+  assert.equal(update(pinchHand(0.02), 160), null);
+});

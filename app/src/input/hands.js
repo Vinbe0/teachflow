@@ -8,6 +8,7 @@ const KEY_GESTURES = new Map([
   ['ArrowRight', 'swipe-left'],
   ['ArrowLeft', 'swipe-right'],
   ['p', 'open-palm'],
+  ['c', 'pinch'],
 ]);
 
 let keyboardOn = false;

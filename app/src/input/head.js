@@ -1,6 +1,11 @@
 // Head gestures for Quiz. Owner: Ademi Orynbek.
 import { emit } from '../core/events.js';
 import { createHeadGestureClassifier, faceAngles } from './head-gestures.js';
+import { settings } from '../ui/settings.js';
+
+// gesture sensitivity 1-5 from the settings drawer; 3 keeps the default thresholds
+const SCALES = [1.5, 1.25, 1, 0.8, 0.65];
+const scale = () => SCALES[settings.sensitivity - 1] ?? 1;
 
 const FRAME_INTERVAL_MS = 42, MAX_FRAME_EDGE = 640, FACE_LOST_MS = 450;
 let keyboardOn = false;
@@ -36,7 +41,7 @@ export function start(video, getRound) {
     const worker = new Worker(new URL('./face-tracker.worker.js', import.meta.url));
     const current = { video, worker };
     session = current;
-    let classify = createHeadGestureClassifier(), round;
+    let classify = createHeadGestureClassifier(scale), round;
     let lastVideoTime = -1, lastFrame = -Infinity, lastFace = -Infinity, tracking;
     const report = ok => {
       if (tracking === ok) return;
@@ -60,7 +65,7 @@ export function start(video, getRound) {
         } else if (data.timestamp - lastFace > FACE_LOST_MS) report(false);
         const nextRound = getRound();
         if (round !== nextRound) {
-          classify = createHeadGestureClassifier();
+          classify = createHeadGestureClassifier(scale);
           round = nextRound;
         }
         const name = round == null ? undefined : classify(angles, data.timestamp);
