@@ -29,9 +29,20 @@ In Chrome, turn on the camera to use hand gestures or calibrate gaze. The first 
 | --- | --- |
 | Swipe left / right | Right / left arrow key |
 | Open palm (cancel) | `P` |
+| Pinch (confirm a "Did you mean" suggestion) | `C` |
 | Nod / shake | `Y` / `N` |
 | Gaze | Mouse pointer |
 | Speech | Type in the command field, or press Mic in Chrome |
+
+### Tests
+
+Node 22 or newer, no install needed:
+
+```bash
+npm test
+```
+
+This runs `node --experimental-vm-modules --test tests/*.test.mjs`. The flag is required: the tests load the app's modules in a sandbox, and plain `node --test` stops at the first one. `npm run check` checks every module's syntax.
 
 ### Webcam swipes
 
