@@ -18,6 +18,18 @@ async function speaker() {
 }
 
 const parser = await loadModule('core/commands.js');
+
+test('spoken mode names switch directly even with low confidence', async () => {
+  const fake = fakeRecognition();
+  const app = await createApp({ SpeechRecognition: fake.Recognition });
+  app.ids.micBtn.onclick();
+  const rec = fake.instances[0]; rec.begin();
+  rec.result([result('annotate mode', .2)]);
+  assert.equal(app.document.body.dataset.mode, 'annotate');
+  assert.equal(app.ns('core/strip.js').hasSuggestion(), false);
+  rec.result([result('annotate mode', .2), result('whiteboard', .2)], 1);
+  assert.equal(app.document.body.dataset.mode, 'whiteboard');
+});
 for (const [raw, expected] of [
   [' YES...!? ', 'yes'],
   ['draw 2.5 by -3.25.', 'draw 2.5 by -3.25'],
@@ -181,15 +193,14 @@ test('spoken numbers and compact graph math execute existing shapes; unsupported
   a.clock.advance(5000); assert.equal(a.board.shapes.length, 3);
 });
 
-test('context, stopping, pausing, errors and session restarts clear stale speech suggestions', async () => {
-  for (const change of ['context', 'stop', 'pause', 'error', 'restart']) {
+test('context, stopping, pausing and errors clear stale speech suggestions', async () => {
+  for (const change of ['context', 'stop', 'pause', 'error']) {
     const a = await speaker(); const speech = a.ns('input/speech.js');
     a.say('graph y equals x squared', 0.2);
     if (change === 'context') a.type('present mode');
     if (change === 'stop') speech.stop();
     if (change === 'pause') speech.pause();
     if (change === 'error') a.rec.error('not-allowed');
-    if (change === 'restart') a.rec.end();
     assert.equal(a.ns('core/strip.js').hasSuggestion(), false, change);
     a.type('yes'); a.clock.advance(5000);
     assert.equal(a.board.shapes.length, 0, change);

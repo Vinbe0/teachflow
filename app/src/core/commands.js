@@ -141,7 +141,8 @@ export function plan(mode, raw, { source = 'typed', confidence, confirmed = fals
   const asr = recognitionConfidence(confidence);
   const speech = source === 'speech';
   const safetyControl = ['cancel', 'stop listening', 'pause listening', 'resume listening'].includes(found.text);
-  const needsConfirmation = speech && !confirmed && !safetyControl && asr !== null && asr < LOW_CONFIDENCE;
+  const modeCommand = /^(present|annotate|quiz|whiteboard)(?: mode)?$/.test(found.text);
+  const needsConfirmation = speech && !confirmed && !safetyControl && !modeCommand && asr !== null && asr < LOW_CONFIDENCE;
   let kind = 'execute';
   if (!found.cmd) {
     const first = found.text.split(' ')[0];

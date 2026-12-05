@@ -22,7 +22,7 @@ test('recognition reports starting until onstart, with idempotent start and corr
   assert.equal(a.speech.getStatus().state, 'starting');
   assert.equal(a.ids.chip.textContent, 'Starting');
   assert.equal(a.rec.lang, 'en-US');
-  assert.equal(a.rec.continuous, true);
+  assert.equal(a.rec.continuous, false);
   assert.equal(a.rec.interimResults, true);
   assert.equal(a.speech.start(), false);
   assert.equal(a.fake.instances.length, 1);
@@ -30,6 +30,77 @@ test('recognition reports starting until onstart, with idempotent start and corr
   assert.equal(a.ids.chip.textContent, 'Listening');
   assert.equal(a.ids.micBtn.attributes['aria-label'], 'Stop microphone');
   assert.equal(a.speech.getStatus().active, true);
+});
+
+test('each final utterance starts a fresh session and preserves a suggestion for confirmation', async () => {
+  const a = await setup();
+  a.type('whiteboard mode');
+  let rec = a.rec;
+  rec.begin();
+  rec.result([result('graph y equals x squared', 0.2)]);
+  assert.equal(a.ns('core/strip.js').hasSuggestion(), true);
+  rec.end();
+  a.clock.advance(250);
+  rec = a.fake.instances.at(-1);
+  assert.equal(a.ns('core/strip.js').hasSuggestion(), true);
+  rec.begin();
+  rec.result([result('yes')]);
+  assert.equal(a.ns('core/strip.js').hasPending(), true);
+  rec.end();
+  a.clock.advance(250);
+  assert.equal(a.fake.instances.length, 3);
+
+  // Successful utterances keep listening beyond the retry limit.
+  for (let i = 0; i < 4; i++) {
+    rec = a.fake.instances.at(-1);
+    rec.begin();
+    rec.result([result('ordinary lecture')]);
+    rec.end();
+    a.clock.advance(250);
+  }
+  assert.equal(a.speech.getStatus().requested, true);
+  assert.equal(a.fake.instances.length, 7);
+});
+
+test('stopping during the post-utterance delay prevents the next session', async () => {
+  const a = await setup();
+  a.rec.begin();
+  a.rec.result([result('ordinary lecture')]);
+  a.rec.end();
+  a.speech.stop();
+  a.clock.advance(1000);
+  assert.equal(a.fake.instances.length, 1);
+});
+
+test('silence across several recognition sessions keeps the microphone listening', async () => {
+  const a = await setup();
+  for (let i = 0; i < 5; i++) {
+    const rec = a.fake.instances.at(-1);
+    rec.begin();
+    a.clock.advance(5000);
+    rec.error('no-speech');
+    rec.end();
+    a.clock.advance(1000);
+  }
+  assert.equal(a.speech.getStatus().requested, true);
+  assert.notEqual(a.speech.getStatus().error, 'restart-limit');
+  const current = a.fake.instances.at(-1);
+  current.begin();
+  current.result([result('next slide')]);
+  assert.equal(a.finals.at(-1).text, 'next slide');
+});
+
+test('normal idle session endings keep listening while immediate endings are bounded', async () => {
+  const a = await setup();
+  for (let i = 0; i < 5; i++) {
+    const rec = a.fake.instances.at(-1);
+    rec.begin();
+    a.clock.advance(5000);
+    rec.end();
+    a.clock.advance(250);
+  }
+  assert.equal(a.speech.getStatus().requested, true);
+  assert.equal(a.fake.instances.length, 6);
 });
 
 test('processes every changed final from resultIndex, not unchanged entries', async () => {

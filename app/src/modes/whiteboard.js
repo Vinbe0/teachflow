@@ -229,7 +229,7 @@ function gridStep(pixels, scale) {
 const text = (x, y, content, extra = '') => `<text x="${px(x)}" y="${px(y)}" style="font-size:13px;fill:#1b1b1f" ${extra}>${escape(content)}</text>`;
 const line = (x1, y1, x2, y2, extra = '') => `<line x1="${px(x1)}" y1="${px(y1)}" x2="${px(x2)}" y2="${px(y2)}" ${extra}/>`;
 
-function graphMarkup(graphs, pageId, view, selection) {
+function graphMarkup(graphs, pageId, view, selection, figures = []) {
   const clip = `board-${pageId}-plot`;
   const { width, height } = view;
   const point = (x, y) => graphToSVG(view, x, y);
@@ -265,8 +265,31 @@ function graphMarkup(graphs, pageId, view, selection) {
   }
   const selected = graphs.find(figure => figure.id === selection?.id);
   const marker = selected ? point(selection.x, selection.y) : null;
-  const description = graphs.map(figureDescription).join('; ') || 'Empty coordinate plane';
-  return `<desc id="${clip}-description">${escape(description)}</desc><defs><clipPath id="${clip}"><rect x="0" y="0" width="${width}" height="${height}"/></clipPath></defs>${grid.join('')}${graphs.map(figure => graphCurve(figure, view, clip)).join('')}${labels.join('')}${marker ? `<circle class="graph-point" cx="${px(marker.x)}" cy="${px(marker.y)}" r="6" fill="${COLOURS[selected.color] || COLOURS.indigo}"/>` : ''}`;
+  const description = [...graphs, ...figures].map(figureDescription).join('; ') || 'Empty coordinate plane';
+  return `<desc id="${clip}-description">${escape(description)}</desc><defs><clipPath id="${clip}"><rect x="0" y="0" width="${width}" height="${height}"/></clipPath></defs>${grid.join('')}${graphs.map(figure => graphCurve(figure, view, clip)).join('')}${figures.map(figure => canvasFigure(figure, view, clip)).join('')}${labels.join('')}${marker ? `<circle class="graph-point" cx="${px(marker.x)}" cy="${px(marker.y)}" r="6" fill="${COLOURS[selected.color] || COLOURS.indigo}"/>` : ''}`;
+}
+
+function canvasFigure(figure, view, clip) {
+  const geometry = geometryOf(figure), zoom = figure.zoom ?? 1;
+  const point = ([x, y]) => graphToSVG(view, x * zoom, y * zoom);
+  const points = shapePoints(geometry).map(point);
+  const color = COLOURS[figure.color] || COLOURS.indigo;
+  const style = `fill:${color}22;stroke:${color};stroke-width:3`;
+  let shape;
+  if (geometry.type === 'circle') {
+    const centre = point([0, 0]);
+    shape = `<circle class="shape" data-radius="${geometry.radius}" cx="${px(centre.x)}" cy="${px(centre.y)}" r="${px(geometry.radius * zoom * view.scale)}" style="${style}"/>`;
+  } else if (geometry.type === 'segment') {
+    shape = line(points[0].x, points[0].y, points[1].x, points[1].y, `class="shape" style="${style};fill:none"`);
+  } else {
+    shape = `<polygon class="shape" points="${points.map(p => `${px(p.x)},${px(p.y)}`).join(' ')}" style="${style}"/>`;
+    if (geometry.type === 'right-triangle' && figure.labels?.hypotenuse) {
+      shape += text((points[1].x + points[2].x) / 2, (points[1].y + points[2].y) / 2 - 9,
+        `Hypotenuse ${formatNumber(geometry.hypotenuse)}`);
+    }
+  }
+  const description = figureDescription(figure);
+  return `<g data-figure-id="${escape(figure.id)}" data-canvas-figure="${escape(figure.id)}" data-kind="${escape(figure.kind)}" data-zoom="${zoom}" data-unit-scale="${view.scale * zoom}" clip-path="url(#${clip})" role="group" aria-label="${escape(description)}"><title>${escape(description)}</title>${shape}</g>`;
 }
 
 function graphCurve(figure, view, clip) {
@@ -285,32 +308,6 @@ function graphCurve(figure, view, clip) {
     svg += text(p.x + (edge ? -8 : 8), p.y - 9, `Vertex (${formatNumber(vertex.x)}, ${formatNumber(vertex.y)})`, edge ? 'text-anchor="end"' : '');
   }
   return svg;
-}
-
-function shapeMarkup(figure, geometry, clip) {
-  const transform = shapeTransform(geometry, figure.zoom ?? 1);
-  const point = ([x, y]) => [px(transform.ox + x * transform.scale), px(transform.oy - y * transform.scale)];
-  const points = shapePoints(geometry).map(point), color = COLOURS[figure.color] || COLOURS.indigo;
-  const style = `stroke:${color};fill:${color}22;stroke-width:3`;
-  let content = '';
-  if (geometry.type === 'circle') {
-    const centre = point([0, 0]);
-    content = `<circle class="shape" data-radius="${geometry.radius}" cx="${centre[0]}" cy="${centre[1]}" r="${px(geometry.radius * transform.scale)}" style="${style}"/>`;
-    content += line(...centre, centre[0] + geometry.radius * transform.scale, centre[1], `stroke="${color}" stroke-dasharray="4 3"`);
-  } else if (geometry.type === 'segment') content = line(...points[0], ...points[1], `class="shape" style="${style};fill:none"`);
-  else {
-    content = `<polygon class="shape" points="${points.map(p => p.join(',')).join(' ')}" style="${style}"/>`;
-    if (geometry.type === 'right-triangle') {
-      const [a, b, c] = points;
-      content += `<path d="M ${a[0] + 10} ${a[1]} v -10 h -10" fill="none" stroke="#1b1b1f"/>`;
-      content += text((a[0] + b[0]) / 2, a[1] + 18, formatNumber(geometry.legs[1]), 'text-anchor="middle"');
-      content += text(a[0] - 8, (a[1] + c[1]) / 2, formatNumber(geometry.legs[0]), 'text-anchor="end"');
-      content += text((b[0] + c[0]) / 2 + 9, (b[1] + c[1]) / 2 - 9,
-        figure.labels?.hypotenuse ? `Hypotenuse ${formatNumber(geometry.hypotenuse)}` : formatNumber(geometry.hypotenuse));
-    }
-  }
-  return `<defs><clipPath id="${clip}"><rect x="20" y="48" width="320" height="220"/></clipPath></defs><g data-unit-scale="${transform.scale}" clip-path="url(#${clip})">${content}</g>` +
-    text(180, 290, dimensions(geometry), 'text-anchor="middle"') + text(180, 309, `Individual figure scale · ${Math.round((figure.zoom ?? 1) * 100)}% view`, 'text-anchor="middle"');
 }
 
 function dimensions(geometry) {
@@ -333,13 +330,6 @@ function figureDescription(figure) {
   return description;
 }
 
-function figureMarkup(figure, i, pageId) {
-  const geometry = geometryOf(figure), column = i % 2, row = Math.floor(i / 2);
-  const clip = `board-${pageId}-${figure.id}-clip`.replace(/[^a-zA-Z0-9_-]/g, '-');
-  const description = figureDescription(figure);
-  return `<g transform="translate(${20 + column * 380} ${12 + row * 340})" data-figure-id="${escape(figure.id)}" data-kind="${escape(figure.kind)}" data-zoom="${figure.zoom ?? 1}" role="group" aria-label="${escape(description)}"><title>${escape(description)}</title><rect width="360" height="328" rx="8" fill="#ffffffee" stroke="#ececf4"/>${text(16, 27, `${i + 1}. ${figure.kind}`)}${shapeMarkup(figure, geometry, clip)}</g>`;
-}
-
 function graphList(graphs, preview) {
   return graphs.map(figure =>
     `<li><span class="equation-swatch" aria-hidden="true" style="background:${COLOURS[figure.color] || COLOURS.indigo}"></span><span>${escape(equation(geometryOf(figure)))}</span>${figure === preview ? '<small>Pending</small>' : ''}</li>`).join('');
@@ -351,11 +341,8 @@ function boardContent(state, preview) {
   const graphs = shapes.filter(figure => geometryOf(figure).type === 'polynomial');
   const figures = shapes.filter(figure => geometryOf(figure).type !== 'polynomial');
   const pageId = page?.id ?? 'empty';
-  const descriptionId = `board-${pageId}-description`;
-  const description = figures.map((figure, i) => `${i + 1}: ${figureDescription(figure)}`).join('; ');
-  const drawing = figures.length ? `<svg viewBox="0 0 780 ${Math.ceil(figures.length / 2) * 340 + 12}" style="min-width:640px" role="img" aria-label="Geometry figures" aria-describedby="${descriptionId}"><desc id="${descriptionId}">${escape(description)}</desc>${figures.map((figure, i) => figureMarkup(figure, i, pageId)).join('')}</svg>` : '';
   const heading = `Board ${pageId} after slide ${state.slide + 1} · ${shapes.length} figure${shapes.length === 1 ? '' : 's'}`;
-  return { graphs, drawing, heading, pageId };
+  return { graphs, figures, heading, pageId };
 }
 
 const planeStates = new WeakMap();
@@ -364,7 +351,7 @@ const mountedBoards = new WeakMap();
 export default {
   id: 'whiteboard', label: 'Board', enter: state => board(state),
   render(state, preview) {
-    const { graphs, drawing, heading, pageId } = boardContent(state, preview);
+    const { graphs, figures, heading, pageId } = boardContent(state, preview);
     const view = graphViewport(graphs[0] && geometryOf(graphs[0]), graphs.at(-1)?.zoom);
     return `<article class="board">
       <div class="board-graph">
@@ -379,10 +366,9 @@ export default {
               <button class="btn" type="submit">Add</button>
             </form>
           </li></ul>
-          <a class="board-geometry-link" href="#board-geometry" ${drawing ? '' : 'hidden'}>Geometry figures</a>
         </aside>
         <div class="board-surface">
-          <svg class="board-plot" viewBox="0 0 ${PLOT_WIDTH} ${PLOT_HEIGHT}" role="img" tabindex="0" aria-label="Shared coordinate plane" aria-describedby="board-${pageId}-plot-description board-plot-help">${graphMarkup(graphs, pageId, view)}</svg>
+          <svg class="board-plot" viewBox="0 0 ${PLOT_WIDTH} ${PLOT_HEIGHT}" role="img" tabindex="0" aria-label="Shared coordinate plane" aria-describedby="board-${pageId}-plot-description board-plot-help">${graphMarkup(graphs, pageId, view, undefined, figures)}</svg>
           <button class="btn board-show-equations" type="button" aria-controls="board-equations" hidden>Show equations</button>
           <div class="board-zoom" role="group" aria-label="Graph view controls">
             <button class="btn" type="button" data-plane-in aria-label="Zoom in">+</button>
@@ -393,7 +379,6 @@ export default {
           <p class="board-point-readout" role="status" hidden></p>
         </div>
       </div>
-      <div id="board-geometry" ${drawing ? '' : 'hidden'}>${drawing}</div>
     </article>`;
   },
   mount(stage, state, preview, submitCommand) {
@@ -444,7 +429,17 @@ export default {
     const plane = mountPlane(surface, viewport, {
       fit(width, height, reset) {
         const graphs = reset ? content.graphs : content.graphs.slice(0, 1);
-        const bounds = graphs.length ? graphs.map(figure => graphBounds(geometryOf(figure))) : [graphBounds()];
+        const figures = reset ? content.figures : graphs.length ? [] : content.figures.slice(0, 1);
+        const bounds = graphs.map(figure => graphBounds(geometryOf(figure)));
+        for (const figure of figures) {
+          const points = shapePoints(geometryOf(figure));
+          const zoom = figure.zoom ?? 1;
+          const xs = points.map(point => point[0] * zoom), ys = points.map(point => point[1] * zoom);
+          const padding = Math.max(1, Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) * 0.2);
+          bounds.push({ xMin: Math.min(...xs) - padding, xMax: Math.max(...xs) + padding,
+            yMin: Math.min(...ys) - padding, yMax: Math.max(...ys) + padding });
+        }
+        if (!bounds.length) bounds.push(graphBounds());
         const combined = {
           xMin: Math.min(...bounds.map(part => part.xMin)), xMax: Math.max(...bounds.map(part => part.xMax)),
           yMin: Math.min(...bounds.map(part => part.yMin)), yMax: Math.max(...bounds.map(part => part.yMax)),
@@ -454,8 +449,8 @@ export default {
         return camera;
       },
       paint(svg, view, selection) {
-        const { graphs, pageId } = content;
-        svg.innerHTML = graphMarkup(graphs, pageId, view, selection);
+        const { graphs, figures, pageId } = content;
+        svg.innerHTML = graphMarkup(graphs, pageId, view, selection, figures);
         const figure = graphs.find(item => item.id === selection?.id);
         const message = figure ? `${equation(geometryOf(figure))} · (${formatNumber(selection.x)}, ${formatNumber(selection.y)})` : '';
         readout.hidden = !message;
@@ -467,9 +462,8 @@ export default {
     });
     let zooms = new Map(content.graphs.map(figure => [figure.id, figure.zoom ?? 1]));
     mountedBoards.set(stage, { page, dispose: plane.dispose, update(nextState, nextPreview) {
-      const previousDrawing = content.drawing;
       const nextContent = boardContent(nextState, nextPreview);
-      const { graphs, heading, drawing } = nextContent;
+      const { graphs, heading } = nextContent;
       if (!graphs.some(figure => figure.id === viewport.selection?.id)) viewport.selection = undefined;
       const changed = graphs.find(figure => zooms.has(figure.id) && zooms.get(figure.id) !== (figure.zoom ?? 1));
       if (changed) plane.zoom((changed.zoom ?? 1) / zooms.get(changed.id));
@@ -478,12 +472,6 @@ export default {
       stage.querySelector('[data-board-heading]').textContent = heading;
       for (const row of sidebar.querySelectorAll('li:not(.board-add-equation)')) row.remove();
       addRow.insertAdjacentHTML('beforebegin', graphList(graphs, nextPreview));
-      if (previousDrawing !== drawing) {
-        const geometry = stage.querySelector('#board-geometry');
-        geometry.hidden = !drawing;
-        geometry.innerHTML = drawing;
-        stage.querySelector('.board-geometry-link').hidden = !drawing;
-      }
       plane.redraw();
     } });
   },
