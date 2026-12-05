@@ -264,7 +264,7 @@ async function importLesson(file) {
   const previous = state.lesson;
   strip.cancel(true);
   annotate.resetLesson?.();
-  Object.assign(state, { lesson, slide: 0, annotations: [], pointOrder: {}, boards: [], board: null });
+  Object.assign(state, { lesson, lessonName: file.name, slide: 0, annotations: [], pointOrder: {}, boards: [], board: null });
   if (state.mode === 'present') render();
   else setMode('present');
   if (previous) void previous.destroy().catch(() => {});

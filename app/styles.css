@@ -46,6 +46,7 @@ body.large-strip .strip-text,body.large-strip .strip-text *{font-size:1.5rem}
 .mark-blue{color:var(--blue)}.mark-red{color:var(--red)}.mark-green{color:var(--green)}
 svg.mark-blue .supply,svg.mark-blue .demand{stroke:var(--blue)}svg.mark-red .supply,svg.mark-red .demand{stroke:var(--red)}svg.mark-green .supply,svg.mark-green .demand{stroke:var(--green)}
 .with-panel{display:grid;grid-template-columns:1fr 300px;gap:14px;height:100%}
+.quiz-history{margin:4px 0 0;padding-left:18px;color:var(--muted);font-size:13px}
 .quiz-panel{border:1px solid var(--hair);border-radius:8px;padding:18px;box-shadow:0 1px 4px #0000001f}
 .bar{height:10px;background:var(--lav);border-radius:6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--indigo)}.bar.no i{background:var(--red)}
 body[data-mode="whiteboard"] .stage{padding:0}
