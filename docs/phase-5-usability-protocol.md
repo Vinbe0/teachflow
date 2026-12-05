@@ -12,7 +12,7 @@ Keep these input conditions separate in the record and final report:
 
 | Condition | What is real | What is simulated or unavailable |
 | --- | --- | --- |
-| Primary controlled walkthrough | Participant decisions, actual clicks/keys, rendered feedback, 1500 ms lifecycle and monotonic timestamps | Correct transcript replay and deliberate A/B target choices. No acoustic recognition or real gaze. |
+| Primary controlled walkthrough | Participant decisions, actual clicks/keys, rendered feedback, 5000 ms lifecycle and monotonic timestamps | Correct transcript replay and deliberate A/B target choices. No acoustic recognition or real gaze. |
 | Optional pointer condition | Participant mouse movement and target resolution in the fixture | Mouse coordinates stand in for gaze. This does not evaluate eye tracking. |
 | Optional real-microphone condition | Browser Web Speech recognition after the participant explicitly enables it | Target selection is still direct or pointer simulation. Speech-service accuracy/latency differs from replay. |
 | Future real-gaze integration | Requires owner-approved Annotate/fusion/gaze integration, calibration and a shared camera | Not implemented or validated by this fixture. Do not label current trials as real gaze. |
@@ -27,7 +27,7 @@ Run the primary condition first. Do not pool replay, typed, microphone, direct-c
 4. Confirm the page says **Isolated simulation**, the microphone is off and both objects show **Unchanged**. Leave pointer simulation off for the primary direct-choice condition.
 5. Before inviting participants, check the local JSON download in the intended evaluation browser. The Codex in-app browser automation did not capture its download event, so download completion is not yet verified. If it fails, retain a screenshot/screen recording of the timing panel and transcribe the visible fields into the blank recording template; mark the raw trace as unavailable. Do not claim to have saved a trace that was not downloaded.
 6. Prepare a screen recording that includes both objects, recognized-command text, current choice, frozen pending target, status and cancellation control. Keep unrelated personal content off screen. When the full layout does not fit, adjust the viewport before the session and keep that setting fixed; do not scroll or resize during a timed attempt.
-7. Give each participant one untimed practice trial with the same controls. Explain the blue current-choice border, amber dashed pending outline, purple committed ring and 1.5-second cancellation window. Demonstrate cancellation and post-commit undo. Mark practice with Run type **Practice**, and exclude it from measured rows.
+7. Give each participant one untimed practice trial with the same controls. Explain the blue current-choice border, amber dashed pending outline, purple committed ring and 5-second cancellation window. Demonstrate cancellation and post-commit undo. Mark practice with Run type **Practice**, and exclude it from measured rows.
 
 ## Planned trials for each participant
 
@@ -66,9 +66,9 @@ All instrumented times are within one page session and use `performance.now()` i
 | Cancellation time | `cancelledAt - wrongPreviewAt`: when the lifecycle processes user cancellation of that first wrong command. |
 | Undo time | `undoneAt - wrongPreviewAt` for the post-commit undo path. |
 | Reselection time | First deliberate intended-object selection after cancellation/undo, minus the corresponding cancellation/undo time. |
-| Total recovery time | Successful corrected commitment minus the first wrong preview origin. It includes reselection, issuing the corrected command, and the corrected command's 1.5-second window. |
+| Total recovery time | Successful corrected commitment minus the first wrong preview origin. It includes reselection, issuing the corrected command, and the corrected command's 5-second window. |
 
-Use the screen recording to verify visible feedback and task order. Annotate any discrepancy between instrument timestamps and first visible frames; do not describe sub-frame physical reaction time from a feedback-request timestamp. Do not subtract the 1.5-second window to manufacture a faster headline result. Where applicable, distinguish command reissue/service delay from selection time in the discussion.
+Use the screen recording to verify visible feedback and task order. Annotate any discrepancy between instrument timestamps and first visible frames; do not describe sub-frame physical reaction time from a feedback-request timestamp. Do not subtract the 5-second window to manufacture a faster headline result. Where applicable, distinguish command reissue/service delay from selection time in the discussion.
 
 ## Outcomes, missing data and analysis
 
