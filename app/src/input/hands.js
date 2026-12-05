@@ -1,112 +1,94 @@
-// Hand gestures from the webcam. Keep arrow keys and P available for demos.
-// Owner: Nurassyl Mauletkali.
-import { emit } from '../core/events.js';
-import { createHandGestureClassifier } from './hand-gestures.js';
-import { sensitivityScale } from '../ui/settings.js';
+const SWIPE_DISTANCE = 0.115;
+const SWIPE_WINDOW_MS = 500;
+const SWIPE_REARM_MS = 180;
+const PALM_HOLD_MS = 600;
+const MAX_FRAME_GAP_MS = 250;
+const SWIPE_DROPOUT_MS = 225;
+const SWIPE_REACQUIRE_DISTANCE = 0.30;
+const STATIONARY_DISTANCE = 0.05;
 
-const FRAME_INTERVAL_MS = 33;
-const KEY_GESTURES = new Map([
-  ['ArrowRight', 'swipe-left'],
-  ['ArrowLeft', 'swipe-right'],
-  ['p', 'open-palm'],
-]);
-
-let keyboardOn = false;
-let session = null;
-
-export function installKeyboard() {
-  if (keyboardOn) return;
-  keyboardOn = true;
-  window.addEventListener('keydown', event => {
-    const active = document.activeElement;
-    if (['INPUT', 'TEXTAREA', 'SELECT'].includes(active?.tagName) || active?.isContentEditable) return;
-    const name = KEY_GESTURES.get(event.key) ?? KEY_GESTURES.get(event.key.toLowerCase());
-    if (name && !event.repeat) emit('gesture', { name, simulated: true });
-  });
+function straight(points, first, joint, last) {
+  const start = points[first];
+  const end = points[last];
+  const middle = points[joint];
+  const a = [start.x - middle.x, start.y - middle.y, start.z - middle.z];
+  const b = [end.x - middle.x, end.y - middle.y, end.z - middle.z];
+  const length = Math.hypot(...a) * Math.hypot(...b);
+  return length > 0 && a.reduce((sum, value, i) => sum + value * b[i], 0) / length < -0.75;
 }
 
-export function stop() {
-  if (!session) return;
-  const current = session;
-  session = null;
-  if (current.frame !== undefined) cancelAnimationFrame(current.frame);
-  current.worker?.terminate();
-  if (current.tracking) emit('tracking', { source: 'hands', ok: false });
+function openHand(points) {
+  const thumb = straight(points, 1, 2, 4) && straight(points, 2, 3, 4);
+  return thumb && [5, 9, 13, 17].every(base =>
+    straight(points, base, base + 1, base + 3) &&
+    straight(points, base + 1, base + 2, base + 3));
 }
 
-export function start(video) {
-  installKeyboard();
-  if (!video || session?.video === video) return;
-  stop();
-  const current = { video };
-  session = current;
-  track(current);
+function wristDistance(a, b) {
+  return Math.hypot(a.x - b.x, a.y - b.y);
 }
 
-function track(current) {
-  const { video } = current;
-  const classify = createHandGestureClassifier({ getScale: sensitivityScale });
-  let lastVideoTime = -1;
+export function createHandGestureClassifier({ mirrored = true, getScale = () => 1 } = {}) {
+  let samples = [];
+  let palm = null;
+  let palmLatched = false;
+  let settle = null;
   let lastFrame = -Infinity;
-  let capture;
-  let captureContext;
-  try {
-    capture = new OffscreenCanvas(1, 1);
-    captureContext = capture.getContext('2d', { alpha: false });
-    if (!captureContext) throw new Error('Cannot create the hand-tracking capture canvas');
-    const worker = new Worker(new URL('./hand-tracker.worker.js', import.meta.url));
-    current.worker = worker;
-    worker.onmessage = ({ data }) => {
-      if (session !== current) return;
-      if (data.type === 'error') {
-        unavailable(current, new Error(data.message));
-        return;
-      }
-      if (data.type === 'result') {
-        const tracking = Boolean(data.points);
-        if (current.tracking !== tracking) emit('tracking', { source: 'hands', ok: tracking });
-        current.tracking = tracking;
-        const name = classify(data.points, data.timestamp, data.shape);
-        if (name) emit('gesture', { name });
-      }
-      // A frame is scheduled only when the worker is ready for another one.
-      if (session === current) current.frame = requestAnimationFrame(processFrame);
-    };
-    worker.onerror = event => unavailable(current, new Error(event.message || 'Hand tracker worker failed'));
-    worker.postMessage({ type: 'start' });
-  } catch (error) {
-    unavailable(current, error);
-  }
+  let lastWrist;
+  let missedFrame = false;
 
-  function processFrame(now) {
-    if (session !== current) return;
-    if (video.readyState < 2 || !video.videoWidth || !video.videoHeight ||
-        video.currentTime === lastVideoTime || now - lastFrame < FRAME_INTERVAL_MS) {
-      current.frame = requestAnimationFrame(processFrame);
-      return;
+  return function update(points, time, shape = points) {
+    const elapsed = time - lastFrame;
+    if (elapsed > MAX_FRAME_GAP_MS) {
+      samples = [];
+      palm = null;
+      settle = null;
+      // Brief detection gaps do not count as releasing a held palm.
+      if (elapsed > PALM_HOLD_MS) palmLatched = false;
     }
-    lastVideoTime = video.currentTime;
-    lastFrame = now;
-    let frame;
-    try {
-      if (capture.width !== video.videoWidth || capture.height !== video.videoHeight) {
-        capture.width = video.videoWidth;
-        capture.height = video.videoHeight;
-      }
-      captureContext.drawImage(video, 0, 0);
-      frame = capture.transferToImageBitmap();
-      current.worker.postMessage({ type: 'frame', frame, timestamp: now }, [frame]);
-      frame = null;
-    } catch (error) {
-      unavailable(current, error);
-    } finally {
-      frame?.close();
+    if (!points) {
+      missedFrame = true;
+      palm = null;
+      return null;
     }
-  }
-}
 
-function unavailable(current, error) {
-  if (session !== current) return;
-  stop();
-  emit('tracking', { source: 'hands', ok: false, error });
+    const wrist = points[0];
+    // Keep a swipe in progress only when the same motion plausibly resumes.
+    if (missedFrame && (elapsed > SWIPE_DROPOUT_MS || samples.length < 2 ||
+        wristDistance(wrist, lastWrist) > SWIPE_REACQUIRE_DISTANCE)) samples = [];
+    missedFrame = false;
+    lastFrame = time;
+    lastWrist = wrist;
+
+    if (!openHand(shape)) {
+      palm = null;
+      palmLatched = false;
+    } else if (!palm || wristDistance(wrist, palm.wrist) > STATIONARY_DISTANCE) {
+      palm = { wrist, time };
+    } else if (!palmLatched && time - palm.time >= PALM_HOLD_MS * getScale()) {
+      palmLatched = true;
+      samples = [];
+      return 'open-palm';
+    }
+
+    if (settle) {
+      if (wristDistance(wrist, settle.wrist) > STATIONARY_DISTANCE) settle = { wrist, time };
+      if (time - settle.time < SWIPE_REARM_MS) return null;
+      settle = null;
+    }
+
+    samples = samples.filter(sample => time - sample.time <= SWIPE_WINDOW_MS);
+    const origin = samples.find(sample => {
+      const dx = Math.abs(wrist.x - sample.wrist.x);
+      return dx >= SWIPE_DISTANCE * getScale() && dx >= 2 * Math.abs(wrist.y - sample.wrist.y);
+    });
+    if (origin) {
+      samples = [];
+      settle = { wrist, time };
+      const dx = (wrist.x - origin.wrist.x) * (mirrored ? -1 : 1);
+      return dx < 0 ? 'swipe-left' : 'swipe-right';
+    }
+    samples.push({ wrist, time });
+    return null;
+  };
 }
