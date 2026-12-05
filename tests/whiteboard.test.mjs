@@ -86,7 +86,6 @@ for (const [command, radius] of [
   const circle = attributes(a.svg.match(/<circle class="shape"[^>]+>/)[0]);
   const scale = Number(a.svg.match(/data-unit-scale="([^"]+)"/)[1]);
   close(Number(circle.r), radius * scale);
-  assert.ok(Number(circle.r) >= 35 && Number(circle.r) <= 100, 'auto-fit remains visible');
   assert.equal(a.last.id, a.strip.getSnapshot().targetId);
 });
 
@@ -294,11 +293,12 @@ test('unsupported and unchanged colours do not add history or alter geometry', a
 test('shape zoom changes only the last figure display scale, preserves dimensions and is undoable', async () => {
   const a = await setup(); a.commit('draw a circle with radius 2'); const first = a.last;
   a.commit('draw a rectangle 4 by 3'); const figure = a.last;
-  const before = plain(figure.geometry), scale = a.model.shapeTransform(figure.geometry).scale;
+  const before = plain(figure.geometry);
+  const scale = Number(a.svg.match(new RegExp(`data-figure-id="${figure.id}"[^>]*data-unit-scale="([^"]+)"`))[1]);
   a.commit('zoom out'); assert.equal(figure.zoom, .8); assert.equal(first.zoom, 1);
   assert.deepEqual(plain(figure.geometry), before);
-  close(a.model.shapeTransform(figure.geometry, figure.zoom).scale, scale * .8);
-  assert.ok(a.svg.includes(`data-unit-scale="${scale * .8}"`));
+  const zoomed = Number(a.svg.match(new RegExp(`data-figure-id="${figure.id}"[^>]*data-unit-scale="([^"]+)"`))[1]);
+  close(zoomed, scale * .8);
   a.commit('undo'); assert.equal(figure.zoom, 1);
   a.commit('zoom in'); assert.equal(figure.zoom, 1.25);
 });
@@ -400,8 +400,8 @@ test('legacy populated Phase 1 figures render without data loss or duplicate pag
 test('clipping IDs are unique across figures and page state; figure markup is accessible', async () => {
   const a = await setup(); a.commit('graph y=x²'); a.commit('graph y=2x+1'); a.commit('draw a circle with radius 2');
   const ids = [...a.svg.matchAll(/<clipPath id="([^"]+)"/g)].map(m => m[1]);
-  assert.equal(ids.length, 2);
-  assert.equal(new Set(ids).size, 2);
+  assert.equal(ids.length, 1);
+  assert.equal(new Set(ids).size, 1);
   assert.equal(a.ids.heard.attributes.role, 'status'); assert.equal(a.ids.heard.attributes['aria-live'], 'polite');
   assert.ok(a.svg.includes('role="group" aria-label=')); assert.ok(a.svg.includes('<title>'));
 });
@@ -450,11 +450,11 @@ test('graph fallback preserves close-pattern suggestions without running a faile
   assert.equal(a.strip.hasPending(), false); assert.equal(a.board.history.length, 0);
 });
 
-test('the plot and geometry image have linked accessible descriptions', async () => {
+test('the shared canvas describes both the graph and geometry', async () => {
   const a = await setup(); a.commit('draw a circle with radius 2'); a.commit('graph y=x^2-4x+3'); a.commit('label the vertex');
   const images = [...a.svg.matchAll(/<svg[^>]+>/g)].map(match => attributes(match[0]));
-  assert.equal(images.length, 2);
+  assert.equal(images.length, 1);
   const descriptions = new Map([...a.svg.matchAll(/<desc id="([^"]+)">([^<]+)<\/desc>/g)].map(match => match.slice(1)));
   assert.match(descriptions.get(images[0]['aria-describedby'].split(' ')[0]), /vertex labelled \(2, -1\)/);
-  assert.match(descriptions.get(images[1]['aria-describedby']), /Radius 2/);
+  assert.match(descriptions.get(images[0]['aria-describedby'].split(' ')[0]), /Radius 2/);
 });

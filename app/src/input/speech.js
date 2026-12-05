@@ -5,6 +5,7 @@ import { normalise, recognitionConfidence } from '../core/commands.js';
 
 export const MAX_RESTARTS = 3;
 export const SESSION_TIMEOUT_MS = 10000;
+const IDLE_SESSION_MS = 3000;
 let session = null;
 let sequence = 0;
 let requested = false;
@@ -72,8 +73,11 @@ function retry() {
   if (!requested) return;
   if (restarts >= MAX_RESTARTS) {
     requested = false;
+    const previousError = lastError;
     lastError = 'restart-limit';
-    publish('error', { message: messages[lastError] });
+    publish('error', { message: previousError === 'network'
+      ? 'The browser’s speech service could not connect. Try Chrome or Edge, or check your VPN connection. You can also type commands.'
+      : messages[lastError] });
     return;
   }
   const retryIn = 250 * 2 ** restarts++;
@@ -84,21 +88,32 @@ function retry() {
   }, retryIn);
 }
 
+function renew() {
+  if (!requested) return;
+  publish('renewing');
+  retryTimer = setTimeout(() => {
+    retryTimer = null;
+    if (requested) begin();
+  }, 250);
+}
+
 function begin() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   const current = { id: `speech-${++sequence}`, rec: null, started: false,
-    closed: false, finalized: new Set(), ignored: new Set(), words: new Map(), watchdog: null };
+    closed: false, finalized: new Set(), ignored: new Set(), words: new Map(), watchdog: null,
+    renewal: false };
   session = current;
   publish('starting');
   try {
     const rec = current.rec = new SR();
     rec.lang = 'en-US';
-    rec.continuous = true;
+    rec.continuous = false;
     rec.interimResults = true;
     rec.onstart = () => {
       if (session !== current || current.closed || !requested) return;
       clearWatchdog(current);
       current.started = true;
+      current.startedAt = performance.now();
       lastError = null;
       publish(paused ? 'paused' : 'listening');
     };
@@ -128,9 +143,14 @@ function begin() {
         if (paused && !control) current.ignored.add(i);
         if (!text || (paused && (!result.isFinal || !control)) || (current.ignored.has(i) && !control)) continue;
         const identity = { sessionId: current.id, resultId: `${current.id}:${i}`, resultIndex: i };
-        if (result.isFinal) emit('speech:final', { ...identity, text, words,
-          confidence: recognitionConfidence(result[0]?.confidence) });
-        else emit('speech:interim', { ...identity, text });
+        if (result.isFinal) {
+          emit('speech:final', { ...identity, text, words,
+            confidence: recognitionConfidence(result[0]?.confidence) });
+          if (requested && session === current && !current.closed) {
+            current.renewal = true;
+            restarts = 0;
+          }
+        } else emit('speech:interim', { ...identity, text });
       }
     };
     rec.onnomatch = () => {
@@ -141,7 +161,14 @@ function begin() {
     rec.onerror = e => {
       if (session !== current || current.closed || !requested) return;
       lastError = typeof e.error === 'string' ? e.error : 'unknown';
-      const recoverable = ['network', 'no-speech'].includes(lastError);
+      if (lastError === 'no-speech') {
+        current.renewal = true;
+        lastError = null;
+        restarts = 0;
+        shutdown(current);
+        return;
+      }
+      const recoverable = lastError === 'network';
       if (!recoverable) requested = false;
       publish('error', { message: messages[lastError] || 'Speech recognition failed. Start again or type commands.' });
       shutdown(current); // restart only after end, never while the old service is active
@@ -151,7 +178,13 @@ function begin() {
       clearWatchdog(current);
       session = null;
       current.words.clear();
-      if (requested) retry();
+      const idle = current.started && !current.closed && !lastError &&
+        performance.now() - current.startedAt >= IDLE_SESSION_MS;
+      if (requested && (current.renewal || idle) && !lastError) {
+        restarts = 0;
+        renew();
+      }
+      else if (requested) retry();
       else publish(lastError ? 'error' : 'stopped', { message: lastError ? messages[lastError] : null });
     };
     rec.start();

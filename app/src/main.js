@@ -110,7 +110,7 @@ function cancelCommand() {
 // ---- commands
 for (const m of Object.values(modes)) register(m.id, m.commands);
 register('global', [
-  { phrase: /^(present|annotate|quiz|whiteboard) mode$/, example: 'quiz mode', run: m => setMode(m[1]) },
+  { phrase: /^(present|annotate|quiz|whiteboard)(?: mode)?$/, example: 'quiz mode', run: m => setMode(m[1]) },
   { phrase: /^go to board page(?: (.+))?$/, example: 'go to board page', run: (m, ctx) => goToBoardPage(ctx, m[1]) },
   { phrase: 'cancel', example: 'cancel', run: cancelCommand },
   { phrase: 'open settings', example: 'open settings', run: () => { settingsUI.open(onSetting); return 'Settings opened.'; } },
@@ -294,6 +294,11 @@ document.getElementById('micBtn').onclick = () => {
   if (speech.getStatus().requested || speech.getStatus().active) speech.stop();
   else startListening();
 };
+if (!speech.supported()) {
+  const mic = document.getElementById('micBtn');
+  mic.disabled = true;
+  mic.title = 'Speech recognition is unavailable in this browser. Type commands instead.';
+}
 document.getElementById('settingsBtn').onclick = () => settingsUI.open(onSetting);
 document.getElementById('suggestYes').onclick = () => strip.answerSuggestion(true);
 document.getElementById('suggestNo').onclick = () => strip.answerSuggestion(false);
